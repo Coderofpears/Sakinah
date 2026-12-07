@@ -1,0 +1,459 @@
+from math import sqrt
+
+from fastapi import FastAPI, Query
+from fastapi.responses import HTMLResponse
+
+app = FastAPI()
+
+  """
+  Vibe Coded 
+  Make the actual thing later
+  """
+
+# Five-dimensional sample embeddings: comedy, technology, cooking, travel, science.
+SAMPLE_VIDEOS = [
+    {"id": 1, "title": "The Unexpected Cake Disaster", "category": "comedy", "creator": "Mina Makes", "embedding": [0.94, 0.12, 0.18, 0.08, 0.10]},
+    {"id": 2, "title": "Three Tiny Kitchen Hacks", "category": "comedy", "creator": "Quick Laughs", "embedding": [0.88, 0.08, 0.28, 0.12, 0.06]},
+    {"id": 3, "title": "When the Robot Makes Dinner", "category": "comedy", "creator": "CircuitBreak", "embedding": [0.86, 0.32, 0.14, 0.05, 0.18]},
+    {"id": 4, "title": "A Very Dramatic Plant Tour", "category": "comedy", "creator": "Sunny Side", "embedding": [0.82, 0.10, 0.12, 0.30, 0.08]},
+    {"id": 5, "title": "How Your Phone Camera Sees Color", "category": "technology", "creator": "Byte Size", "embedding": [0.10, 0.94, 0.08, 0.12, 0.28]},
+    {"id": 6, "title": "Build a Desk Lamp from Scratch", "category": "technology", "creator": "Make Lab", "embedding": [0.12, 0.90, 0.18, 0.10, 0.22]},
+    {"id": 7, "title": "What Happens Inside a Game Console", "category": "technology", "creator": "Pixel Explained", "embedding": [0.18, 0.88, 0.05, 0.14, 0.34]},
+    {"id": 8, "title": "Five Useful AI Tools Explained", "category": "technology", "creator": "Tomorrow Today", "embedding": [0.08, 0.86, 0.06, 0.22, 0.42]},
+    {"id": 9, "title": "The Crispiest Roast Potatoes", "category": "cooking", "creator": "Mina Makes", "embedding": [0.12, 0.06, 0.95, 0.10, 0.08]},
+    {"id": 10, "title": "Easy Noodles for a Busy Week", "category": "cooking", "creator": "Pantry Days", "embedding": [0.16, 0.08, 0.91, 0.18, 0.06]},
+    {"id": 11, "title": "Can You Make Bread in a Mug?", "category": "cooking", "creator": "Kitchen Curious", "embedding": [0.24, 0.10, 0.88, 0.06, 0.14]},
+    {"id": 12, "title": "A Simple Guide to Homemade Salsa", "category": "cooking", "creator": "Fresh Plate", "embedding": [0.08, 0.12, 0.87, 0.28, 0.06]},
+    {"id": 13, "title": "A Quiet Morning in Kyoto", "category": "travel", "creator": "Window Seat", "embedding": [0.08, 0.10, 0.08, 0.95, 0.16]},
+    {"id": 14, "title": "Hiking to a Hidden Waterfall", "category": "travel", "creator": "Miles Outside", "embedding": [0.12, 0.06, 0.10, 0.92, 0.24]},
+    {"id": 15, "title": "The Best Street Food in Lisbon", "category": "travel", "creator": "Roam & Taste", "embedding": [0.16, 0.08, 0.34, 0.86, 0.08]},
+    {"id": 16, "title": "Train Ride Through the Swiss Alps", "category": "travel", "creator": "Window Seat", "embedding": [0.06, 0.12, 0.05, 0.88, 0.34]},
+    {"id": 17, "title": "Why the Moon Is Slowly Moving Away", "category": "science", "creator": "Curious Cosmos", "embedding": [0.08, 0.16, 0.06, 0.12, 0.95]},
+    {"id": 18, "title": "A Tiny Experiment with Sound", "category": "science", "creator": "Lab Notes", "embedding": [0.18, 0.16, 0.08, 0.06, 0.91]},
+    {"id": 19, "title": "How Bees Find Their Way Home", "category": "science", "creator": "Small Wonders", "embedding": [0.10, 0.08, 0.12, 0.26, 0.88]},
+    {"id": 20, "title": "Could We Grow Food on Mars?", "category": "science", "creator": "Future Fieldguide", "embedding": [0.08, 0.30, 0.24, 0.10, 0.86]},
+    {"id": 21, "title": "I Tried Drawing with My Non-Dominant Hand", "category": "comedy", "creator": "Quick Laughs", "embedding": [0.91, 0.08, 0.10, 0.12, 0.07]},
+    {"id": 22, "title": "Can This Tiny Computer Run a Retro Game?", "category": "technology", "creator": "Pixel Explained", "embedding": [0.12, 0.92, 0.04, 0.10, 0.30]},
+    {"id": 23, "title": "One-Pan Lemon Garden Pasta", "category": "cooking", "creator": "Fresh Plate", "embedding": [0.10, 0.08, 0.93, 0.12, 0.10]},
+    {"id": 24, "title": "A Weekend Along the Oregon Coast", "category": "travel", "creator": "Miles Outside", "embedding": [0.10, 0.08, 0.12, 0.94, 0.18]},
+    {"id": 25, "title": "The Surprisingly Busy Life of a City Fox", "category": "science", "creator": "Small Wonders", "embedding": [0.12, 0.10, 0.06, 0.20, 0.93]},
+    {"id": 26, "title": "Making a Cozy Reading Nook on a Budget", "category": "technology", "creator": "Make Lab", "embedding": [0.14, 0.82, 0.22, 0.18, 0.18]},
+    {"id": 27, "title": "A Taste Tour of Night Markets", "category": "travel", "creator": "Roam & Taste", "embedding": [0.12, 0.06, 0.30, 0.91, 0.10]},
+    {"id": 28, "title": "The Great Mystery of the Missing Sandwich", "category": "comedy", "creator": "Sunny Side", "embedding": [0.93, 0.06, 0.12, 0.16, 0.08]},
+    {"id": 29, "title": "Why Do Some Metals Remember Their Shape?", "category": "science", "creator": "Lab Notes", "embedding": [0.08, 0.28, 0.04, 0.06, 0.94]},
+    {"id": 30, "title": "Five-Minute Dumplings from the Freezer", "category": "cooking", "creator": "Pantry Days", "embedding": [0.14, 0.06, 0.94, 0.12, 0.08]},
+    {"id": 31, "title": "The Office Chair Olympics", "category": "comedy", "creator": "Quick Laughs", "embedding": [0.92, 0.12, 0.08, 0.10, 0.08]},
+    {"id": 32, "title": "Can a Tiny Chip Beat a Big Computer?", "category": "technology", "creator": "Byte Size", "embedding": [0.08, 0.91, 0.06, 0.10, 0.34]},
+    {"id": 33, "title": "Perfect Pancakes with Three Ingredients", "category": "cooking", "creator": "Mina Makes", "embedding": [0.18, 0.08, 0.92, 0.06, 0.08]},
+    {"id": 34, "title": "A Rainy Afternoon in Copenhagen", "category": "travel", "creator": "Window Seat", "embedding": [0.06, 0.12, 0.08, 0.93, 0.14]},
+    {"id": 35, "title": "The Secret Map Hidden in the Stars", "category": "science", "creator": "Curious Cosmos", "embedding": [0.08, 0.18, 0.06, 0.10, 0.96]},
+    {"id": 36, "title": "My First Attempt at Pottery", "category": "comedy", "creator": "Sunny Side", "embedding": [0.89, 0.10, 0.14, 0.18, 0.08]},
+    {"id": 37, "title": "Make a Phone Stand from Cardboard", "category": "technology", "creator": "Make Lab", "embedding": [0.14, 0.89, 0.12, 0.08, 0.18]},
+    {"id": 38, "title": "A Cozy Soup for Cold Evenings", "category": "cooking", "creator": "Fresh Plate", "embedding": [0.12, 0.08, 0.93, 0.14, 0.06]},
+    {"id": 39, "title": "Cycling the Quiet Roads of Provence", "category": "travel", "creator": "Miles Outside", "embedding": [0.10, 0.06, 0.12, 0.94, 0.18]},
+    {"id": 40, "title": "How Trees Share Resources Underground", "category": "science", "creator": "Small Wonders", "embedding": [0.10, 0.12, 0.08, 0.20, 0.91]},
+    {"id": 41, "title": "A Very Serious Guide to Procrastinating", "category": "comedy", "creator": "CircuitBreak", "embedding": [0.90, 0.20, 0.10, 0.06, 0.12]},
+    {"id": 42, "title": "What Makes a Password Hard to Guess?", "category": "technology", "creator": "Tomorrow Today", "embedding": [0.06, 0.91, 0.08, 0.16, 0.30]},
+    {"id": 43, "title": "Crispy Tofu with a Quick Sesame Glaze", "category": "cooking", "creator": "Pantry Days", "embedding": [0.12, 0.08, 0.94, 0.08, 0.10]},
+    {"id": 44, "title": "A Slow Walk Through Old Marrakech", "category": "travel", "creator": "Roam & Taste", "embedding": [0.12, 0.08, 0.20, 0.91, 0.08]},
+    {"id": 45, "title": "Could a Volcano Help Power a City?", "category": "science", "creator": "Lab Notes", "embedding": [0.08, 0.22, 0.08, 0.06, 0.93]},
+    {"id": 46, "title": "Trying to Fold a Fitted Sheet", "category": "comedy", "creator": "Sunny Side", "embedding": [0.94, 0.06, 0.12, 0.10, 0.06]},
+    {"id": 47, "title": "Inside the World of Open-Source Games", "category": "technology", "creator": "Pixel Explained", "embedding": [0.10, 0.93, 0.06, 0.08, 0.32]},
+    {"id": 48, "title": "A Bright Citrus Cake for Sharing", "category": "cooking", "creator": "Kitchen Curious", "embedding": [0.22, 0.08, 0.91, 0.10, 0.10]},
+    {"id": 49, "title": "A Weekend on the Scottish Isle of Skye", "category": "travel", "creator": "Window Seat", "embedding": [0.06, 0.10, 0.08, 0.96, 0.16]},
+    {"id": 50, "title": "The Clever Navigation of Migrating Birds", "category": "science", "creator": "Future Fieldguide", "embedding": [0.08, 0.24, 0.08, 0.14, 0.92]},
+]
+
+DEFAULT_PROFILE = [0.25, 0.30, 0.20, 0.20, 0.35]
+VIDEOS_BY_ID = {video["id"]: video for video in SAMPLE_VIDEOS}
+
+# Demo creator signals for feed ranking. Each signal adds only 0.05 to the score.
+PREMIUM_CREATORS = {"Mina Makes", "Pixel Explained"}
+VERIFIED_CREATORS = {"Curious Cosmos", "Window Seat", "Pixel Explained"}
+
+
+def creator_priority(creator):
+    premium = creator in PREMIUM_CREATORS
+    verified = creator in VERIFIED_CREATORS
+    return {
+        "premium": premium,
+        "verified": verified,
+        "priority_rate": round(0.05 * (premium + verified), 2),
+    }
+
+COMMUNITY_POSTS = [
+    {"id": 1, "author": "Mina Makes", "handle": "@minamakes", "text": "Kitchen experiment of the day: crispy potatoes are mostly about giving them room to breathe. What is your go-to comfort food?", "video_id": 9, "likes": 128},
+    {"id": 2, "author": "Curious Cosmos", "handle": "@curiouscosmos", "text": "If you could ask a spacecraft one question while it passed the Moon, what would you ask? 🌙", "video_id": 17, "likes": 86},
+    {"id": 3, "author": "Window Seat", "handle": "@windowseat", "text": "Travel note: the best part of a train journey is often the little town you did not plan to stop in. Share a favorite detour!", "video_id": 16, "likes": 203},
+    {"id": 4, "author": "Pixel Explained", "handle": "@pixexplained", "text": "Building a tiny retro-gaming setup this week. Which classic game should get the first test?", "video_id": 22, "likes": 57},
+]
+
+SPONSORED_PROMOTIONS = [
+    {"id": "ad1", "brand": "Northstar Audio", "headline": "Find your focus soundtrack", "description": "Explore sample playlists and soundscapes for your next project.", "category": "technology", "embedding": [0.12, 0.78, 0.08, 0.12, 0.30], "label": "Sponsored"},
+    {"id": "ad2", "brand": "Good Things Pantry", "headline": "Make weeknight cooking easier", "description": "Discover a sample collection of pantry-friendly recipe ideas.", "category": "cooking", "embedding": [0.12, 0.06, 0.85, 0.12, 0.08], "label": "Sponsored"},
+    {"id": "ad3", "brand": "Open Trail Guides", "headline": "Plan a little time outside", "description": "Browse sample trail inspiration for your next weekend.", "category": "travel", "embedding": [0.10, 0.08, 0.12, 0.84, 0.20], "label": "Sponsored"},
+    {"id": "ad4", "brand": "Curiosity Club", "headline": "Keep asking big questions", "description": "Explore hands-on science activities for curious minds.", "category": "science", "embedding": [0.10, 0.22, 0.10, 0.08, 0.84], "label": "Sponsored"},
+]
+
+
+def cosine_similarity(left, right):
+    dot_product = sum(a * b for a, b in zip(left, right))
+    left_length = sqrt(sum(value * value for value in left))
+    right_length = sqrt(sum(value * value for value in right))
+    if not left_length or not right_length:
+        return 0.0
+    return dot_product / (left_length * right_length)
+
+
+def parse_watched_ids(watched_ids):
+    watched = set()
+    for value in watched_ids.split(","):
+        try:
+            watched.add(int(value.strip()))
+        except ValueError:
+            continue
+    return watched
+
+
+def make_profile(watched):
+    embeddings = [VIDEOS_BY_ID[video_id]["embedding"] for video_id in watched if video_id in VIDEOS_BY_ID]
+    if not embeddings:
+        return DEFAULT_PROFILE
+    return [
+        sum(embedding[index] for embedding in embeddings) / len(embeddings)
+        for index in range(len(DEFAULT_PROFILE))
+    ]
+
+
+def rank_videos(profile, watched, limit, offset=0):
+    recommendations = []
+    for video in SAMPLE_VIDEOS:
+        if video["id"] in watched:
+            continue
+        similarity = cosine_similarity(profile, video["embedding"])
+        priority = creator_priority(video["creator"])
+        recommendations.append({
+            **video,
+            **priority,
+            "similarity": round(similarity, 4),
+            "feed_score": round(similarity + priority["priority_rate"], 4),
+        })
+    recommendations.sort(key=lambda video: video["feed_score"], reverse=True)
+
+    # Occasionally surface a reasonably relevant video from another interest area.
+    category_names = ["comedy", "technology", "cooking", "travel", "science"]
+    favorite_category = category_names[max(range(len(profile)), key=lambda index: profile[index])]
+    exploration_ids = {
+        video["id"] for video in recommendations[6:]
+        if video["category"] != favorite_category and video["similarity"] >= 0.5
+    }
+    for video in recommendations:
+        video["exploration"] = False
+
+    reordered = []
+    regular_index = 0
+    explore_candidates = [video for video in recommendations if video["id"] in exploration_ids]
+    explore_index = 0
+    while regular_index < len(recommendations):
+        added = 0
+        while regular_index < len(recommendations) and added < 7:
+            video = recommendations[regular_index]
+            regular_index += 1
+            if video["id"] in exploration_ids:
+                continue
+            reordered.append(video)
+            added += 1
+        if explore_index < len(explore_candidates):
+            video = explore_candidates[explore_index]
+            explore_index += 1
+            video["exploration"] = True
+            reordered.append(video)
+
+    return reordered[offset:offset + limit]
+
+
+def suggested_creators(profile):
+    creator_videos = {}
+    for video in SAMPLE_VIDEOS:
+        creator_videos.setdefault(video["creator"], []).append(video["embedding"])
+    creators = []
+    for name, embeddings in creator_videos.items():
+        embedding = [sum(item[index] for item in embeddings) / len(embeddings) for index in range(5)]
+        priority = creator_priority(name)
+        similarity = cosine_similarity(profile, embedding)
+        creators.append({
+            "name": name,
+            **priority,
+            "similarity": round(similarity, 4),
+            "feed_score": round(similarity + priority["priority_rate"], 4),
+            "video_count": len(embeddings),
+        })
+    creators.sort(key=lambda creator: creator["feed_score"], reverse=True)
+    return creators[:6]
+
+
+def personalized_ads(profile):
+    ads = []
+    for promotion in SPONSORED_PROMOTIONS:
+        ads.append({
+            **{key: value for key, value in promotion.items() if key != "embedding"},
+            "relevance": round(cosine_similarity(profile, promotion["embedding"]), 4),
+        })
+    ads.sort(key=lambda ad: ad["relevance"], reverse=True)
+    return ads[:2]
+
+
+@app.get("/", response_class=HTMLResponse)
+def frontend():
+    return HTML_PAGE
+
+
+@app.get("/api/hello")
+@app.get("/api/helo")
+def home():
+    return {"message": "v1.0"}
+
+
+@app.get("/api/genfeed")
+def generate_feed(
+    watched_ids: str = "",
+    limit: int = Query(default=20, ge=1, le=30),
+    offset: int = Query(default=0, ge=0),
+):
+    """Recommend unseen sample videos using watched-video embeddings."""
+    watched = parse_watched_ids(watched_ids)
+    return rank_videos(make_profile(watched), watched, limit, offset)
+
+
+@app.get("/api/discover")
+def discover(
+    watched_ids: str = "",
+    limit: int = Query(default=12, ge=1, le=30),
+    offset: int = Query(default=0, ge=0),
+):
+    """Return personalized sample recommendations and discovery content."""
+    watched = parse_watched_ids(watched_ids)
+    profile = make_profile(watched)
+    videos = rank_videos(profile, watched, limit, offset)
+    remaining_count = len(SAMPLE_VIDEOS) - len(watched.intersection(VIDEOS_BY_ID))
+    return {
+        "videos": videos,
+        "has_more": offset + len(videos) < remaining_count,
+        "posts": COMMUNITY_POSTS,
+        "creators": suggested_creators(profile),
+        "ads": personalized_ads(profile),
+    }
+
+
+HTML_PAGE = r'''<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f7fb">
+  <title>Loop — your daily discovery</title>
+  <style>
+    :root { color-scheme: light; --ink:#202033; --muted:#77788c; --purple:#6b55e8; --line:#e9e8f0; --paper:#fff; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:#f7f7fb; color:var(--ink); font:15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    button { font:inherit; }
+    .topbar { height:72px; padding:0 max(24px, calc((100% - 1200px)/2)); display:flex; align-items:center; gap:30px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+    .brand { color:var(--purple); font-size:25px; font-weight:850; letter-spacing:-1.5px; text-decoration:none; }
+    .search { flex:1; max-width:520px; border:1px solid var(--line); border-radius:12px; padding:10px 14px; background:#f8f8fb; color:var(--muted); }
+    .profile { margin-left:auto; width:37px; height:37px; display:grid; place-items:center; border-radius:50%; background:#e8e4ff; color:#5642cb; font-weight:750; }
+    .layout { max-width:1200px; margin:28px auto; padding:0 24px; display:grid; grid-template-columns:minmax(0, 1fr) 315px; gap:26px; align-items:start; }
+    .layout > section { width:100%; max-width:680px; justify-self:center; }
+    .welcome { padding:25px 28px; color:#fff; border-radius:18px; background:linear-gradient(115deg,#5745cd,#9277f5); box-shadow:0 12px 35px #6550cf20; }
+    .welcome h1 { margin:0 0 5px; font-size:27px; letter-spacing:-.7px; }
+    .welcome p { margin:0; color:#eeebff; }
+    .section-head { display:flex; justify-content:space-between; align-items:end; margin:26px 0 13px; }
+    .section-head h2, .panel h2 { margin:0; font-size:19px; letter-spacing:-.3px; }
+    .section-head p { margin:2px 0 0; color:var(--muted); font-size:13px; }
+    .video-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
+    .video-card { box-shadow:0 2px 8px #2020330a; }
+    .feed-post { padding:17px 19px; box-shadow:0 2px 8px #2020330a; }
+    .video-card, .panel { background:var(--paper); border:1px solid var(--line); border-radius:15px; overflow:hidden; }
+    .thumb { height:145px; display:flex; align-items:center; justify-content:center; position:relative; background:linear-gradient(135deg,#f4d9df,#d9deff); }
+    .thumb.comedy { background:linear-gradient(135deg,#ffe5bd,#ffb5c8); }
+    .thumb.technology { background:linear-gradient(135deg,#c8e6ff,#c8c8ff); }
+    .thumb.cooking { background:linear-gradient(135deg,#ffe4a6,#ffbba0); }
+    .thumb.travel { background:linear-gradient(135deg,#bfeadb,#b8d8ff); }
+    .thumb.science { background:linear-gradient(135deg,#d6caff,#b9e7ed); }
+    .thumb-icon { font-size:46px; filter:drop-shadow(0 5px 5px #36304b22); }
+    .duration { position:absolute; bottom:9px; right:10px; padding:2px 7px; border-radius:6px; color:white; background:#242331bd; font-size:11px; }
+    .video-info { padding:13px 14px 14px; }
+    .category { color:var(--purple); font-size:11px; font-weight:750; text-transform:uppercase; letter-spacing:.65px; }
+    .discovery-tag { display:inline-block; margin-left:7px; padding:2px 6px; border-radius:5px; background:#f1eff8; color:#777187; font-size:10px; font-weight:650; letter-spacing:0; text-transform:none; }
+    .video-info h3 { margin:4px 0 3px; font-size:15px; line-height:1.35; }
+    .byline { color:var(--muted); font-size:12px; }
+    .card-footer { display:flex; justify-content:space-between; align-items:center; margin-top:12px; gap:8px; }
+    .match { color:#626078; font-size:11px; }
+    .watch-btn, .follow-btn { cursor:pointer; border:1px solid #ddd9f4; background:#f5f3ff; color:#5944ce; border-radius:9px; padding:7px 10px; font-size:12px; font-weight:700; }
+    .watch-btn:hover, .follow-btn:hover { background:#eae6ff; }
+    .watch-btn.done { background:#edf7f0; border-color:#cfe8d5; color:#327744; }
+    .panel { padding:19px; margin-bottom:16px; }
+    .panel-sub { color:var(--muted); margin:3px 0 14px; font-size:12px; }
+    .creator { display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid #f0eff4; }
+    .avatar { width:38px; height:38px; border-radius:50%; display:grid; place-items:center; flex:none; color:#5847c7; background:#eeeaff; font-weight:750; }
+    .creator-name { font-weight:700; font-size:13px; }
+    .creator-meta { color:var(--muted); font-size:11px; }
+    .status-badge { display:inline-block; margin-left:4px; padding:1px 5px; border-radius:5px; background:#efedff; color:#5944ce; font-size:9px; font-weight:800; vertical-align:1px; }
+    .status-badge.verified { background:#e8f4ff; color:#246aa5; }
+    .follow-btn { margin-left:auto; padding:6px 9px; }
+    .ad { background:linear-gradient(145deg,#fff,#f4f1ff); border-color:#e4defd; }
+    .ad-label { color:#7968c9; font-size:10px; text-transform:uppercase; font-weight:800; letter-spacing:.8px; }
+    .ad h3 { margin:8px 0 5px; font-size:15px; }
+    .ad p { margin:0; color:#68687b; font-size:12px; }
+    .ad-action { display:inline-block; margin-top:12px; color:#5c49cf; font-size:12px; font-weight:750; }
+    .community { margin-top:27px; }
+    .post { padding:14px 0; border-top:1px solid #efedf4; }
+    .post-author { font-weight:750; font-size:13px; }
+    .post-handle, .post-likes { color:var(--muted); font-size:11px; }
+    .post p { margin:7px 0; font-size:13px; }
+    .post-link { color:#604bd5; text-decoration:none; font-size:11px; font-weight:700; }
+    .note { text-align:center; color:#8b8998; font-size:11px; padding:8px 4px 2px; }
+    .empty { padding:25px; text-align:center; color:var(--muted); background:white; border-radius:14px; grid-column:1/-1; }
+    .feed-sentinel { min-height:44px; padding:12px; text-align:center; color:var(--muted); font-size:12px; }
+    @media (max-width:850px) { .layout { grid-template-columns:minmax(0,1fr) 275px; gap:16px; } .topbar { padding:0 20px; } }
+    @media (max-width:680px) { .layout { display:block; margin:18px auto; padding:0 14px; } .sidebar { margin-top:24px; } .video-grid { gap:11px; } .thumb { height:120px; } .welcome { padding:21px; } .search { display:none; } .topbar { height:60px; } }
+    @media (max-width:420px) { .video-grid { grid-template-columns:1fr; } .thumb { height:170px; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">loop</a>
+    <div class="search" aria-label="Search">⌕ &nbsp; Discover videos, creators, and ideas</div>
+    <div class="profile" title="Sample profile">Y</div>
+  </header>
+  <main class="layout">
+    <section>
+      <div class="welcome">
+        <h1>Your next favorite video is here.</h1>
+        <p>Recommendations learn from the sample videos you mark as watched.</p>
+      </div>
+      <div class="section-head">
+        <div><h2>Picked for you</h2><p id="feed-caption">A little bit of everything, tuned to your interests.</p></div>
+      </div>
+      <div class="video-grid" id="videos" aria-live="polite"><div class="empty">Loading your recommendations…</div></div>
+      <div class="feed-sentinel" id="feed-sentinel" aria-live="polite">Scroll for more recommendations</div>
+    </section>
+    <aside class="sidebar">
+      <section class="panel"><h2>You might know</h2><p class="panel-sub">Creators with videos close to your interests. Premium and verified creator signals add only +0.05 each to feed ranking.</p><div id="creators"></div></section>
+      <section><div class="section-head"><div><h2>Promoted for you</h2><p>Sample personalized promotions</p></div></div><div id="ads"></div><p class="note">Promotions are sample content. Ad relevance is estimated from this demo's watched-video history.</p></section>
+    </aside>
+  </main>
+  <script>
+    const watched = new Set(JSON.parse(localStorage.getItem('loop-watched') || '[]'));
+    const icons = {comedy:'😄', technology:'💡', cooking:'🍋', travel:'🌍', science:'🔭'};
+    const PAGE_SIZE = 12;
+    let offset = 0;
+    let hasMore = true;
+    let isLoading = false;
+    const esc = (value) => String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+
+    async function refresh(reset = true) {
+      if (isLoading || (!reset && !hasMore)) return;
+      if (reset) {
+        offset = 0;
+        hasMore = true;
+        document.getElementById('videos').innerHTML = '<div class="empty">Loading your recommendations…</div>';
+      }
+      isLoading = true;
+      const ids = [...watched].join(',');
+      try {
+        const response = await fetch(`/api/discover?watched_ids=${encodeURIComponent(ids)}&limit=${PAGE_SIZE}&offset=${offset}`);
+        if (!response.ok) throw new Error('Could not load recommendations');
+        const data = await response.json();
+        renderVideos(data.videos, reset, data.posts, data.ads, offset);
+        offset += data.videos.length;
+        hasMore = data.has_more;
+        document.getElementById('feed-sentinel').textContent = hasMore ? 'Scroll for more recommendations' : 'You’re all caught up';
+        renderCreators(data.creators);
+        renderAds(data.ads);
+        document.getElementById('feed-caption').textContent = watched.size
+          ? `Based on ${watched.size} video${watched.size === 1 ? '' : 's'} you marked as watched.`
+          : 'A little bit of everything, tuned to your interests.';
+      } catch (error) {
+        if (reset) document.getElementById('videos').innerHTML = '<div class="empty">Recommendations could not be loaded right now.</div>';
+      } finally {
+        isLoading = false;
+      }
+    }
+
+    function renderVideos(videos, reset, posts, ads, startOffset) {
+      const container = document.getElementById('videos');
+      if (!videos.length && reset) {
+        container.innerHTML = '<div class="empty">You have watched every sample video. Unmark a video to explore it again.</div>';
+        return;
+      }
+      const items = [];
+      videos.forEach((video, index) => {
+        const position = startOffset + index + 1;
+        items.push(`
+          <article class="video-card">
+            <div class="thumb ${esc(video.category)}"><span class="thumb-icon">${icons[video.category] || '▶️'}</span><span class="duration">${5 + video.id % 14} min</span></div>
+            <div class="video-info">
+              <span class="category">${esc(video.category)}</span>${video.exploration ? '<span class="discovery-tag">A little outside your usual picks</span>' : ''}
+              <h3>${esc(video.title)}</h3><div class="byline">${esc(video.creator)}${video.verified ? '<span class="status-badge verified">Verified</span>' : ''}${video.premium ? '<span class="status-badge">Premium</span>' : ''} · Sample video</div>
+              <div class="card-footer"><span class="match">${Math.round(video.similarity * 100)}% interest match</span>
+                <button class="watch-btn ${watched.has(video.id) ? 'done' : ''}" data-id="${video.id}">${watched.has(video.id) ? '✓ Watched' : 'Mark watched'}</button>
+              </div>
+            </div>
+          </article>`);
+        if (posts.length && position % 4 === 0) {
+          const post = posts[Math.floor(position / 4 - 1) % posts.length];
+          items.push(`<article class="panel feed-post"><div><span class="post-author">${esc(post.author)}</span> <span class="post-handle">${esc(post.handle)}</span></div><p>${esc(post.text)}</p><span class="post-likes">♡ ${post.likes} likes</span><br><a class="post-link" href="#videos" data-video="${post.video_id}">Related sample video →</a></article>`);
+        } else if (ads.length && position % 9 === 0) {
+          const ad = ads[Math.floor(position / 9 - 1) % ads.length];
+          items.push(`<article class="panel ad"><span class="ad-label">${esc(ad.label)} · ${Math.round(ad.relevance * 100)}% relevant</span><h3>${esc(ad.headline)}</h3><p>${esc(ad.description)}</p><span class="ad-action">${esc(ad.brand)} &nbsp;→</span></article>`);
+        }
+      });
+      const markup = items.join('');
+      if (reset) container.innerHTML = markup;
+      else container.insertAdjacentHTML('beforeend', markup);
+      container.querySelectorAll('.watch-btn:not([data-bound])').forEach(button => {
+        button.dataset.bound = 'true';
+        button.addEventListener('click', () => {
+          const id = Number(button.dataset.id);
+          watched.add(id);
+          localStorage.setItem('loop-watched', JSON.stringify([...watched]));
+          refresh();
+        });
+      });
+      container.querySelectorAll('.post-link:not([data-bound])').forEach(link => {
+        link.dataset.bound = 'true';
+        link.addEventListener('click', () => {
+          const id = Number(link.dataset.video);
+          if (!watched.has(id)) {
+            watched.add(id);
+            localStorage.setItem('loop-watched', JSON.stringify([...watched]));
+            refresh();
+          }
+        });
+      });
+    }
+
+    function renderCreators(creators) {
+      document.getElementById('creators').innerHTML = creators.map(creator => `
+        <div class="creator"><div class="avatar">${esc(creator.name.slice(0, 1).toUpperCase())}</div>
+          <div><div class="creator-name">${esc(creator.name)}</div><div class="creator-meta">${creator.video_count} sample videos · ${Math.round(creator.similarity * 100)}% match</div></div>
+          <div>${creator.verified ? '<span class="status-badge verified">Verified +0.05</span>' : ''}${creator.premium ? '<span class="status-badge">Premium +0.05</span>' : ''}</div>
+          <button class="follow-btn" type="button">Follow</button></div>`).join('');
+      document.querySelectorAll('.follow-btn').forEach(button => button.addEventListener('click', () => {
+        button.textContent = button.textContent === 'Follow' ? 'Following' : 'Follow';
+      }));
+    }
+
+    function renderAds(ads) {
+      document.getElementById('ads').innerHTML = ads.map(ad => `
+        <article class="panel ad"><span class="ad-label">${esc(ad.label)} · ${Math.round(ad.relevance * 100)}% relevant</span>
+          <h3>${esc(ad.headline)}</h3><p>${esc(ad.description)}</p><span class="ad-action">${esc(ad.brand)} &nbsp;→</span></article>`).join('');
+    }
+    const feedObserver = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) refresh(false);
+    }, {rootMargin: '500px 0px'});
+    feedObserver.observe(document.getElementById('feed-sentinel'));
+    refresh();
+  </script>
+</body>
+</html>'''
