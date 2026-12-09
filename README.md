@@ -1,4 +1,6 @@
-# SAKINAH — a calmer social space
+# Sakinah — An Islamic Alternative To Social Media
+## What Inspired Us
+Seeing haram and predatory concepts in popular social media platforms, and with the BuildGood Hackathon coming up(https://build.launchgood.com/), we decided to make Sakinah. In typical open-source fashion, a full drop of the source code(excluding model API keys and closed source models and modules(replaced with open source equivalents).  
 
 **Live: https://sakinah.clankerresearch.org**
 
@@ -9,8 +11,7 @@ the site drops you straight into the feed as a guest — there is no marketing
 landing page. Reading needs no account; posting, replying, saving, messaging,
 and moderation do.
 
-## What is shipped
-
+## What is here
 - **Straight-in app** — `/` boots the full product shell. Guests read public
   posts, communities, knowledge, events, and comments anonymously; any write
   opens the auth modal.
@@ -33,8 +34,6 @@ and moderation do.
   frictionless.
 - **Hidden ops panel** — 5 taps on the version line in Settings exposes AI
   status and attention-guard simulate/reset controls.
-- **Responsive** — three-column Facebook-style desktop, mobile bottom nav,
-  tested at 390 px and 320 px with no horizontal overflow.
 
 ## Architecture
 
@@ -52,18 +51,14 @@ Cloudflare  ──►  cloudflared tunnel
                     └── /ai/*               free OpenRouter decider (key server-side)
 ```
 
-- **Public URL**: `https://sakinah.clankerresearch.org` (Cloudflare Tunnel +
+- **Public URL**: `https://sakinah.clankerresearch.org` (Running on our servers via Cloudflare Tunnel +
   Universal SSL).
 - **App server**: Raspberry Pi `PiAgent` (10.0.0.227), port 8080, systemd
   services `sakinah` and `cloudflared`, both **enabled at boot**.
 - **Database**: local SQLite in WAL mode. No Supabase, no external database.
 - **Auth**: PBKDF2-HMAC-SHA256 password hashes (240k iterations, per-user
   salt); opaque 30-day session tokens stored only as SHA-256 hashes.
-- **AI**: OpenRouter free models, decider
-  `nvidia/nemotron-3.5-lightning:free`, with `google/gemma-4-31b-it:free` and
-  `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` as fallbacks. The key
-  lives server-side at `secrets/openrouter_key.txt` (chmod 600). There is no
-  model training and no Lightning AI in the live product.
+- **AI**: In The actual product, we use our in-house classifiers and systems. We have placed similar systems into the open source release.
 
 ## Repository map
 
