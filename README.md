@@ -1,6 +1,6 @@
 # Sakinah — An Islamic Alternative To Social Media
 ## What Inspired Us
-Seeing haram and predatory concepts in popular social media platforms, and with the BuildGood Hackathon coming up(https://build.launchgood.com/), we decided to make Sakinah. In typical open-source fashion, a full drop of the source code(excluding model API keys and closed source models and modules(replaced with open source equivalents).  
+Seeing haram and predatory concepts in popular social media platforms, and with the BuildGood Hackathon coming up(https://build.launchgood.com/), we decided to make Sakinah. In typical open-source fashion, a full drop of the source code(excluding model API keys and closed source systems that have been replaced with open source equivalents).  
 
 **Live: https://sakinah.clankerresearch.org**
 
