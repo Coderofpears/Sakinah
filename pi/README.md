@@ -1,25 +1,31 @@
 # Sakinah — verbatim snapshot of the running Raspberry Pi
 
 This folder is a **byte-for-byte copy of the code actually running on
-`PiAgent` (10.0.0.227)** as of **2026-12-08**, release **Sakinah v3.0.0 ·
+`PiAgent` (10.0.0.227)** as of **2026-12-08**, release **Sakinah v3.1.0 ·
 Pi-native**. Hashes below were verified against the live files with
-`sha256sum` after the final deployment and a full reboot.
+`sha256sum` after the v3.1 deployment (forum, communities, bots, paid-API
+placeholder, upgraded ranking, hardened public payloads).
 
 | File | Bytes | SHA-256 |
 |---|---|---|
-| `server.py` | 18,858 | `ab2a7dc3363b033ca58ecac4792434f0b267a8bf93d77f2800d3e4f5f9b3e7af` |
-| `api.py` | 37,591 | `eb7a250eeb659c07948a705f82b7ac16753ae78e8e2f1816dace4b71bd10b055` |
+| `server.py` | 21,344 | `80bec56bd2c6d2a73b5a3e95f06f5c9a8b37899afa0b988e877abe85c0b8ac1a` |
+| `api.py` | 49,063 | `a479bff41d5b74b1584fe4c2d78b1b2657efb6a3eaaa683089dbd0dfc42157e0` |
 | `auth.py` | 2,795 | `05fe3462731335db87c36c48902b237854e680302ea6447c6d6d5311b3b29f4d` |
-| `db.py` | 7,912 | `2c4f00a63f325c020a13284a204d9bd47c054c3c05c48291a7f9583eb10b6e95` |
+| `db.py` | 10,713 | `f3245677e9a8410e0858c6d8908a94145ea5d1c03a7c3434ced504c899bb04ee` |
 | `moderation.py` | 6,927 | `52236eb3806893508357eea12c1a609f146d3612ccc07643064a1de7e9bcca12` |
 | `ai.py` | 9,561 | `664d19b671e246dcf74d498c69f3cebbe1853c99c856a69fa1885479b82dbd0f` |
-| `seed.py` | 1,159 | `63cd95b6a78451d8d444d3606fc8f4c8a755e4d4977320bee6218c04a1dbf0ef` |
-| `seed_accounts.py` | 6,540 | `31481780c7db996ab5b62062dd6a48002a6c512a7aa736ae8ea4b9e981d7380d` |
+| `bots.py` | 16,902 | `fc6342e860c3a9885fccd56c43d2bace1cf5bd17a5c37cc83dd78e92dce8e640` |
+| `seed.py` | 1,494 | `32e3445f07b9a83cc3de39bed2c61091fcbc6bc7f7ecbd907d74b5b196dc6149` |
+| `seed_accounts.py` | 11,522 | `a49ccc91ba2eda4b897ad9adb0f5dc432aad3a328ec1fc8d10cb37cbe3323f5a` |
 | `seed_posts.py` | 8,800 | `0815399d4c16cd9296ca227061696069a2d86bcf4c2bc2dc5b11d676b7cc6de9` |
 | `seed_moderation.py` | 9,562 | `94dbc34d7807fc96a601b2a0efc1632b72ff4068428a76cd8aead4f2e5bd3607` |
 | `seed_extra.py` | 4,426 | `6311887344c6899f1d502dc19643563a50a468a51446c68026b2a2b9d400d56b` |
 | `sakinah.service` | 622 | `aab924d815b5f94a1b6fe752cbb76cf0838a4b0a99152b612eb7ac49a190b400` |
-| `www/index.html` | 128,529 | `0f25b7c646269f3ba815c9449d6233ca90f88681690ec7752e2327e00b8bf4ee` |
+| `www/index.html` | 137,682 | `2652536272cdc4b4e087f0a23474d76505db23ff39ed7c872ed848eb3ef2480f` |
+
+`sakinah.service` is unchanged from v3.0 — the bot publisher and `/api/v1`
+router run inside the same single-process service, so no new unit file,
+timer, or dependency was introduced.
 
 The live site (`https://sakinah.clankerresearch.org/`) serves the exact
 `www/index.html` bytes above (Cloudflare `no-transform` prevents injection).

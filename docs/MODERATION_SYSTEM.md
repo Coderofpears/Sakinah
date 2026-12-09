@@ -33,6 +33,18 @@ auto-removed for "being wrong" (the system cannot judge rulings); it is held,
 labeled, and routed to review, and the poster is shown an education note
 pointing to qualified scholars.
 
+### 2.1 Where moderation metadata appears
+
+- **Public surfaces** (feed, forum, thread, community lists, `/api/v1`): no
+  `moderation_state` and no `moderation_note` fields at all. A restricted post
+  simply does not appear in recommendation surfaces.
+- **Creator portal (`/api/myposts`, author only)**: the author sees the state,
+  the note, and the appeal action for their own posts.
+- **Moderation queue (staff only)**: moderators see the case, signals, and
+  notes needed to review or decide an appeal.
+- Notes are never rendered in public HTML or sent to other members, including
+  through comments, profiles, or API responses.
+
 ## 3. Case lifecycle
 
 ```
@@ -68,7 +80,9 @@ non-dismiss outcome notifies the poster with the specific signals involved
 ## 6. Guardrails (hard limits)
 
 1. Never issues or judges religious rulings; routes S5 to humans.
-2. No shadow-bans: every restriction is visible to the affected poster with reasons.
+2. No shadow-bans: every restriction is visible to the affected poster with
+   reasons, privately in the creator portal. The public sees no moderation
+   label or note.
 3. No sensitive-attribute inference (no profiling of practice, ethnicity, gender).
 4. Audience consent (C1) always outranks moderation distribution logic.
 5. Report floods are rate-limited (anti-manipulation, mirrored from feed rules).

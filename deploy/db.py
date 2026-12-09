@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS profiles (
   interests    TEXT NOT NULL DEFAULT '[]',
   avatar_color TEXT NOT NULL DEFAULT '#14532d',
   role         TEXT NOT NULL DEFAULT 'member',
+  is_bot       INTEGER NOT NULL DEFAULT 0,
   created_at   TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS connections (
@@ -76,6 +77,7 @@ CREATE TABLE IF NOT EXISTS community_members (
   created_at   TEXT NOT NULL,
   PRIMARY KEY (community_id, user_id)
 );
+CREATE INDEX IF NOT EXISTS ix_community_members_user ON community_members(user_id);
 CREATE TABLE IF NOT EXISTS posts (
   id               TEXT PRIMARY KEY,
   author_id        TEXT NOT NULL REFERENCES profiles(id),
@@ -95,12 +97,15 @@ CREATE TABLE IF NOT EXISTS posts (
 CREATE INDEX IF NOT EXISTS ix_posts_author ON posts(author_id);
 CREATE INDEX IF NOT EXISTS ix_posts_community ON posts(community_id);
 CREATE INDEX IF NOT EXISTS ix_posts_created ON posts(created_at);
+CREATE INDEX IF NOT EXISTS ix_posts_state_created ON posts(moderation_state, created_at DESC);
+CREATE INDEX IF NOT EXISTS ix_posts_audience_state ON posts(audience, moderation_state);
 CREATE TABLE IF NOT EXISTS likes (
   post_id    TEXT NOT NULL,
   user_id    TEXT NOT NULL,
   created_at TEXT NOT NULL,
   PRIMARY KEY (post_id, user_id)
 );
+CREATE INDEX IF NOT EXISTS ix_likes_user ON likes(user_id);
 CREATE TABLE IF NOT EXISTS comments (
   id         TEXT PRIMARY KEY,
   post_id    TEXT NOT NULL,
@@ -110,12 +115,14 @@ CREATE TABLE IF NOT EXISTS comments (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_comments_post ON comments(post_id);
+CREATE INDEX IF NOT EXISTS ix_comments_author ON comments(author_id);
 CREATE TABLE IF NOT EXISTS bookmarks (
   post_id    TEXT NOT NULL,
   user_id    TEXT NOT NULL,
   created_at TEXT NOT NULL,
   PRIMARY KEY (post_id, user_id)
 );
+CREATE INDEX IF NOT EXISTS ix_bookmarks_user ON bookmarks(user_id);
 CREATE TABLE IF NOT EXISTS moderation_cases (
   id              TEXT PRIMARY KEY,
   post_id         TEXT NOT NULL,
@@ -133,6 +140,7 @@ CREATE TABLE IF NOT EXISTS moderation_cases (
   resolved_at     TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_cases_post ON moderation_cases(post_id);
+CREATE INDEX IF NOT EXISTS ix_cases_status ON moderation_cases(status);
 CREATE TABLE IF NOT EXISTS appeals (
   id            TEXT PRIMARY KEY,
   case_id       TEXT NOT NULL,
@@ -143,6 +151,8 @@ CREATE TABLE IF NOT EXISTS appeals (
   created_at    TEXT NOT NULL,
   decided_at    TEXT
 );
+CREATE INDEX IF NOT EXISTS ix_appeals_user ON appeals(user_id);
+CREATE INDEX IF NOT EXISTS ix_appeals_status ON appeals(status);
 CREATE TABLE IF NOT EXISTS moderation_audit (
   id         TEXT PRIMARY KEY,
   case_id    TEXT,
@@ -177,6 +187,8 @@ CREATE TABLE IF NOT EXISTS conversations (
   b          TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS ix_conversations_a ON conversations(a);
+CREATE INDEX IF NOT EXISTS ix_conversations_b ON conversations(b);
 CREATE TABLE IF NOT EXISTS messages (
   id              TEXT PRIMARY KEY,
   conversation_id TEXT NOT NULL,
@@ -186,6 +198,35 @@ CREATE TABLE IF NOT EXISTS messages (
   read_at         TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_messages_conv ON messages(conversation_id);
+CREATE INDEX IF NOT EXISTS ix_messages_conv_created ON messages(conversation_id, created_at);
+
+/* Paid API placeholder: keys are stored only as SHA-256 hashes. */
+CREATE TABLE IF NOT EXISTS api_keys (
+  id           TEXT PRIMARY KEY,
+  name         TEXT NOT NULL DEFAULT '',
+  key_hash     TEXT UNIQUE NOT NULL,
+  plan         TEXT NOT NULL DEFAULT 'starter',
+  active       INTEGER NOT NULL DEFAULT 1,
+  created_at   TEXT NOT NULL,
+  last_used_at TEXT
+);
+CREATE TABLE IF NOT EXISTS api_requests (
+  id         TEXT PRIMARY KEY,
+  email      TEXT NOT NULL,
+  use_case   TEXT NOT NULL DEFAULT '',
+  plan       TEXT NOT NULL DEFAULT 'starter',
+  user_id    TEXT,
+  status     TEXT NOT NULL DEFAULT 'new',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_api_requests_email ON api_requests(email, created_at DESC);
+
+/* Bot bookkeeping: one row per curated bot item that has been published. */
+CREATE TABLE IF NOT EXISTS bot_log (
+  slug      TEXT PRIMARY KEY,
+  post_id   TEXT NOT NULL,
+  posted_at TEXT NOT NULL
+);
 """
 
 
@@ -217,18 +258,45 @@ def connect():
     con = sqlite3.connect(DB_PATH, timeout=15)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA journal_mode=WAL")
+    con.execute("PRAGMA synchronous=NORMAL")
     con.execute("PRAGMA foreign_keys=ON")
     con.execute("PRAGMA busy_timeout=8000")
+    con.execute("PRAGMA temp_store=MEMORY")
+    con.execute("PRAGMA cache_size=-8000")  # about 8 MB, suitable for the Pi
     return con
 
 
+def _columns(con, table):
+    return {r["name"] for r in con.execute("PRAGMA table_info(%s)" % table).fetchall()}
+
+
+def ensure_column(con, table, column, decl):
+    """Add a column to an existing database without dropping any data."""
+    if column not in _columns(con, table):
+        con.execute("ALTER TABLE %s ADD COLUMN %s %s" % (table, column, decl))
+        return True
+    return False
+
+
+def migrate():
+    """Small, forward-only migrations for databases created before v3.1."""
+    con = connect()
+    try:
+        ensure_column(con, "profiles", "is_bot", "INTEGER NOT NULL DEFAULT 0")
+        con.commit()
+    finally:
+        con.close()
+
+
 def init():
-    """Create the schema and make sure the data directory exists."""
+    """Create the schema, apply migrations, and make sure data/ exists."""
     os.makedirs(DATA_DIR, exist_ok=True)
     with _lock:
         con = connect()
         try:
             con.executescript(SCHEMA)
+            ensure_column(con, "profiles", "is_bot",
+                          "INTEGER NOT NULL DEFAULT 0")
             con.commit()
         finally:
             con.close()

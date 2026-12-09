@@ -12,7 +12,9 @@ Conventions:
     back into arrays before they leave the server.
 """
 
+import hashlib
 import json
+import math
 import re
 from datetime import datetime, timezone
 
@@ -20,10 +22,12 @@ import ai
 import moderation as mod
 from db import jlist, new_id, now_iso
 
-PUBLIC_ACTIONS = {"feed", "communities", "community", "knowledge", "events", "comments"}
+PUBLIC_ACTIONS = {"feed", "forum", "thread", "communities", "community",
+                  "knowledge", "events", "comments", "apirequest"}
 MOD_ROLES = ("moderator", "admin")
 
 _URGENT = re.compile(r"must share|shocking|before.*deleted|urgent", re.I)
+_EMAIL_RE = re.compile(r"^\S+@\S+\.\S+$")
 
 
 def _err(message, code=400):
@@ -39,7 +43,7 @@ def _mini_profile(r):
     if not r:
         return None
     return {"id": r["id"], "username": r["username"], "display_name": r["display_name"],
-            "avatar_color": r["avatar_color"]}
+            "avatar_color": r["avatar_color"], "is_bot": bool(r.get("is_bot"))}
 
 
 def _pub(post, profiles, communities, viewer_id, viewer_likes, viewer_bookmarks):
@@ -48,8 +52,7 @@ def _pub(post, profiles, communities, viewer_id, viewer_likes, viewer_bookmarks)
     return {
         "id": post["id"], "type": post["type"], "text": post["text"],
         "audience": post["audience"], "recommend": bool(post["recommend"]),
-        "moderation_state": post["moderation_state"],
-        "moderation_note": post["moderation_note"], "created_at": post["created_at"],
+        "created_at": post["created_at"],
         "author": _mini_profile(author),
         "community": ({"id": community["id"], "name": community["name"],
                        "icon": community["icon"]} if community else None),
@@ -61,28 +64,41 @@ def _pub(post, profiles, communities, viewer_id, viewer_likes, viewer_bookmarks)
 
 
 # ---------------- feed math (docs/ALGORITHM.md Part B/C) ----------------
-def load_posts(con):
-    """Latest 200 posts with counts, author, and community attached."""
+def load_posts(con, limit=300):
+    """Recent posts with aggregate counts in one query (no N+1 counts).
+
+    The old build ran three COUNT queries per post; this keeps the feed at a
+    constant number of indexed scans even as the database grows.
+    """
     posts = [dict(r) for r in con.execute(
-        "SELECT * FROM posts ORDER BY created_at DESC LIMIT 200").fetchall()]
+        "SELECT p.*, "
+        "  COALESCE(l.n, 0) AS like_count, "
+        "  COALESCE(c.n, 0) AS comment_count, "
+        "  COALESCE(c.last_at, '') AS last_comment_at, "
+        "  COALESCE(b.n, 0) AS bookmark_count, "
+        "  COALESCE(r.n, 0) AS report_count "
+        "FROM posts p "
+        "LEFT JOIN (SELECT post_id, COUNT(*) AS n FROM likes GROUP BY post_id) l "
+        "  ON l.post_id = p.id "
+        "LEFT JOIN (SELECT post_id, COUNT(*) AS n, MAX(created_at) AS last_at "
+        "           FROM comments GROUP BY post_id) c ON c.post_id = p.id "
+        "LEFT JOIN (SELECT post_id, COUNT(*) AS n FROM bookmarks GROUP BY post_id) b "
+        "  ON b.post_id = p.id "
+        "LEFT JOIN (SELECT post_id, COUNT(*) AS n FROM moderation_cases "
+        "           WHERE reporter_id IS NOT NULL GROUP BY post_id) r "
+        "  ON r.post_id = p.id "
+        "ORDER BY p.created_at DESC LIMIT ?", (limit,)).fetchall()]
     profiles = {r["id"]: dict(r) for r in con.execute(
         "SELECT * FROM profiles").fetchall()}
     communities = {r["id"]: dict(r) for r in con.execute(
         "SELECT * FROM communities").fetchall()}
-    for p in posts:
-        p["like_count"] = con.execute(
-            "SELECT COUNT(*) AS n FROM likes WHERE post_id = ?", (p["id"],)).fetchone()["n"]
-        p["comment_count"] = con.execute(
-            "SELECT COUNT(*) AS n FROM comments WHERE post_id = ?", (p["id"],)).fetchone()["n"]
-        p["bookmark_count"] = con.execute(
-            "SELECT COUNT(*) AS n FROM bookmarks WHERE post_id = ?", (p["id"],)).fetchone()["n"]
     return posts, profiles, communities
 
 
 def graph_of(con, viewer_id):
-    """Viewer's connections, follows, community memberships, and interests."""
+    """Viewer's connections, follows, memberships, interests, and affinity."""
     if not viewer_id:
-        return {"conn": set(), "fol": set(), "mem": set(), "vi": []}
+        return {"conn": set(), "fol": set(), "mem": set(), "vi": [], "aff": {}}
     conn = set()
     for r in con.execute("SELECT a, b FROM connections WHERE a = ? OR b = ?",
                          (viewer_id, viewer_id)).fetchall():
@@ -95,7 +111,21 @@ def graph_of(con, viewer_id):
     row = con.execute("SELECT interests FROM profiles WHERE id = ?",
                       (viewer_id,)).fetchone()
     vi = jlist(row["interests"]) if row else []
-    return {"conn": conn, "fol": fol, "mem": mem, "vi": vi}
+    aff = {}
+    for r in con.execute(
+            "SELECT author_id, SUM(w) AS n FROM ("
+            "  SELECT p.author_id AS author_id, 1 AS w FROM likes l "
+            "    JOIN posts p ON p.id = l.post_id WHERE l.user_id = ? "
+            "  UNION ALL "
+            "  SELECT p.author_id AS author_id, 2 AS w FROM comments c "
+            "    JOIN posts p ON p.id = c.post_id WHERE c.author_id = ? "
+            "  UNION ALL "
+            "  SELECT p.author_id AS author_id, 1 AS w FROM bookmarks b "
+            "    JOIN posts p ON p.id = b.post_id WHERE b.user_id = ? "
+            ") WHERE author_id != ? GROUP BY author_id",
+            (viewer_id, viewer_id, viewer_id, viewer_id)).fetchall():
+        aff[r["author_id"]] = r["n"]
+    return {"conn": conn, "fol": fol, "mem": mem, "vi": vi, "aff": aff}
 
 
 def can_view(p, viewer_id, g):
@@ -140,18 +170,23 @@ def safe_int(value, default=0):
 
 
 def score_post(p, viewer_id, g, interests_by_author):
+    """Rank one post for one viewer. Higher is better; ties are broken later.
+
+    Signals, in rough order of trust:
+      * explicit relationships (own post, connection, follow, joined community)
+      * shared interests and the viewer's own engagement history with the author
+      * freshness (exponential decay, not a linear cliff)
+      * genuine engagement (comments > bookmarks > likes, log-scaled)
+      * penalties for member reports and urgency language
+    """
     score = 0.0
     why = []
+    is_bot = bool(interests_by_author.get(p["author_id"], {}).get("is_bot"))
     if p["author_id"] == viewer_id:
-        score += 6
+        score += 4
         why.append("Your own post")
-    overlap = [i for i in jlist(interests_by_author.get(p["author_id"], "[]"))
-               if i in g["vi"]]
-    if overlap:
-        score += 6 * min(len(overlap), 3)
-        why.append("Shared interests (%d)" % len(overlap))
     if p["author_id"] in g["conn"]:
-        score += 14
+        score += 15
         why.append("Approved connection")
     if p["author_id"] in g["fol"]:
         score += 9
@@ -159,30 +194,80 @@ def score_post(p, viewer_id, g, interests_by_author):
     if p["community_id"] and p["community_id"] in g["mem"]:
         score += 8
         why.append("Community you joined")
-    if p["community_id"] and p["community_id"] not in g["mem"]:
-        score += 5
-        why.append("Community content — mixed in by design")
+    elif p["community_id"]:
+        score += 3
+        why.append("Community discovery")
+
+    overlap = [i for i in jlist(interests_by_author.get(p["author_id"], {}).get("interests", "[]"))
+               if i in g["vi"]]
+    if overlap:
+        score += 3.5 * min(len(overlap), 3)
+        why.append("Shared interests (%d)" % len(overlap))
+
+    affinity = g.get("aff", {}).get(p["author_id"], 0)
+    if affinity:
+        score += min(6, 1.5 * math.sqrt(affinity))
+        why.append("You engage with this author")
+
     try:
         created = datetime.fromisoformat(p["created_at"])
-        hours = (datetime.now(timezone.utc) - created).total_seconds() / 3600.0
-    except ValueError:
-        hours = 0
-    score += max(0.0, 10 - hours * 0.4)
-    if p["like_count"] > 0:
-        score += min(5, p["like_count"])
-        why.append("Positive feedback from others")
-    if p["comment_count"] > 0:
-        score += 3
-        why.append("Active discussion")
+        hours = max(0.0, (datetime.now(timezone.utc) - created).total_seconds() / 3600.0)
+    except (ValueError, TypeError):
+        hours = 0.0
+    score += 14 * math.exp(-hours / 48.0)
+    if hours <= 2:
+        score += 2
+        why.append("Fresh")
+
+    engagement = (3.5 * math.log1p(p["like_count"])
+                  + 5.0 * math.log1p(p["comment_count"])
+                  + 4.0 * math.log1p(p["bookmark_count"]))
+    if engagement:
+        score += min(18.0, engagement)
+        why.append("Positive feedback and discussion" if p["comment_count"] else "Positive feedback")
+    if p["report_count"]:
+        score -= min(14.0, 6.0 * math.log1p(p["report_count"]))
+        why.append("Demoted: member reports")
     if _URGENT.search(p["text"].lower()):
         score -= 12
         why.append("Demoted: urgency language")
+    if is_bot:
+        score -= 2  # human posts win ties; bot posts are still visible
     return round(score, 2), why
+
+
+def _popularity(p):
+    return (5.0 * math.log1p(p["like_count"])
+            + 7.0 * math.log1p(p["comment_count"])
+            + 4.0 * math.log1p(p["bookmark_count"]))
+
+
+def _diversify(scored, limit=60):
+    """Greedy re-rank that avoids three posts by one author in a row and
+    repeated communities blocking the page. Original scores stay attached."""
+    pool = list(scored)
+    out = []
+    authors = []
+    comms = []
+    while pool and len(out) < limit:
+        best_i, best_key = 0, None
+        for i, (p, s) in enumerate(pool):
+            adj = s[0]
+            adj -= 7 * sum(1 for a in authors[-3:] if a == p["author_id"])
+            adj -= 4 * sum(1 for c in comms[-4:] if c and c == p["community_id"])
+            key = (adj, p["created_at"], p["id"])
+            if best_key is None or key > best_key:
+                best_i, best_key = i, key
+        p, s = pool.pop(best_i)
+        out.append((p, s))
+        authors.append(p["author_id"])
+        comms.append(p["community_id"])
+    return out
 
 
 def feed_for(con, mode, viewer_id):
     posts, profiles, communities = load_posts(con)
-    interests = {pid: profiles[pid]["interests"] for pid in profiles}
+    interests = {pid: profiles[pid] for pid in profiles}
     g = graph_of(con, viewer_id)
     if viewer_id:
         viewer_likes = {r["post_id"] for r in con.execute(
@@ -220,7 +305,8 @@ def feed_for(con, mode, viewer_id):
     elif mode == "popular":
         pool = [p for p in eligible if p["moderation_state"] == "active"
                 and recommendable(p)]
-        pool.sort(key=lambda p: p["like_count"] + p["comment_count"] * 2, reverse=True)
+        pool.sort(key=lambda p: (_popularity(p), p["created_at"], p["id"]),
+                  reverse=True)
         out = [pub(p) for p in pool]
     elif mode == "branchout":
         pool = [p for p in eligible if p["moderation_state"] == "active"
@@ -229,14 +315,16 @@ def feed_for(con, mode, viewer_id):
                 and p["author_id"] not in g["fol"]
                 and not (p["community_id"] and p["community_id"] in g["mem"])]
         scored = [(p, score_post(p, viewer_id, g, interests)) for p in pool]
-        scored.sort(key=lambda ps: ps[1][0], reverse=True)
-        out = [pub(p, s) for p, s in scored]
+        scored.sort(key=lambda ps: (ps[1][0], ps[0]["created_at"], ps[0]["id"]),
+                    reverse=True)
+        out = [pub(p, s) for p, s in _diversify(scored)]
     else:  # foryou
         pool = [p for p in eligible if p["moderation_state"] == "active"
                 and recommendable(p)]
         scored = [(p, score_post(p, viewer_id, g, interests)) for p in pool]
-        scored.sort(key=lambda ps: ps[1][0], reverse=True)
-        out = [pub(p, s) for p, s in scored]
+        scored.sort(key=lambda ps: (ps[1][0], ps[0]["created_at"], ps[0]["id"]),
+                    reverse=True)
+        out = [pub(p, s) for p, s in _diversify(scored)]
     return out[:60]
 
 
@@ -267,6 +355,7 @@ def _full_profile(r):
         "id": r["id"], "username": r["username"], "display_name": r["display_name"],
         "bio": r["bio"], "interests": jlist(r["interests"]),
         "avatar_color": r["avatar_color"], "role": r["role"],
+        "is_bot": bool(r.get("is_bot")),
         "created_at": r["created_at"],
     }
 
@@ -492,12 +581,17 @@ def act_knowledge(con, body, user_id):
     return 200, {"entries": entries}
 
 
-def act_comments(con, body, user_id):
-    post_id = body.get("post_id")
-    p = visible_post(con, post_id, user_id)
-    if not p:
-        # one uniform answer: never reveal whether a hidden post exists
-        return _err("post not found", 404)
+def _viewer_sets(con, viewer_id):
+    if not viewer_id:
+        return set(), set()
+    likes = {r["post_id"] for r in con.execute(
+        "SELECT post_id FROM likes WHERE user_id = ?", (viewer_id,)).fetchall()}
+    bookmarks = {r["post_id"] for r in con.execute(
+        "SELECT post_id FROM bookmarks WHERE user_id = ?", (viewer_id,)).fetchall()}
+    return likes, bookmarks
+
+
+def _comments_payload(con, post_id):
     cs = [dict(r) for r in con.execute(
         "SELECT * FROM comments WHERE post_id = ? ORDER BY created_at ASC "
         "LIMIT 100", (post_id,)).fetchall()]
@@ -509,7 +603,123 @@ def act_comments(con, body, user_id):
             "id": c["id"], "text": c["text"], "created_at": c["created_at"],
             "parent_id": c["parent_id"], "author": _mini_profile(dict(a)) if a else None,
         })
-    return 200, {"comments": out}
+    return out
+
+
+def _thread_summary(text):
+    clean = " ".join(str(text or "").split())
+    title = clean[:88] + ("…" if len(clean) > 88 else "")
+    excerpt = clean[88:300].strip()
+    if excerpt:
+        excerpt += "…" if len(clean) > 300 else ""
+    return title, excerpt
+
+
+def act_forum(con, body, user_id):
+    """Public forum index: active community threads, not the knowledge base."""
+    posts, profiles, communities = load_posts(con)
+    g = graph_of(con, user_id)
+    likes, bookmarks = _viewer_sets(con, user_id)
+    threads = []
+    for p in posts:
+        if not p["community_id"] or p["moderation_state"] != "active":
+            continue
+        if not can_view(p, user_id, g):
+            continue
+        pub = _pub(p, profiles, communities, user_id, likes, bookmarks)
+        title, excerpt = _thread_summary(p["text"])
+        pub["title"] = title
+        pub["excerpt"] = excerpt
+        pub["replies"] = p["comment_count"]
+        pub["last_activity"] = max(p["created_at"], p["last_comment_at"] or "")
+        threads.append(pub)
+    threads.sort(key=lambda t: (t["last_activity"], t["created_at"], t["id"]),
+                 reverse=True)
+    threads = threads[:80]
+
+    members = {r["community_id"]: r["n"] for r in con.execute(
+        "SELECT community_id, COUNT(*) AS n FROM community_members "
+        "GROUP BY community_id").fetchall()}
+    active_threads = {}
+    for t in threads:
+        active_threads[t["community"]["id"]] = active_threads.get(
+            t["community"]["id"], 0) + 1
+    cats = []
+    for c in sorted(communities.values(), key=lambda x: x["name"].lower()):
+        cats.append({
+            "id": c["id"], "name": c["name"], "icon": c["icon"],
+            "description": c["description"], "members": members.get(c["id"], 0),
+            "threads": active_threads.get(c["id"], 0),
+        })
+    return 200, {
+        "threads": threads,
+        "communities": cats,
+        "stats": {
+            "threads": len(threads),
+            "replies": sum(t["replies"] for t in threads),
+            "communities": len([c for c in cats if c["threads"]]),
+        },
+    }
+
+
+def act_thread(con, body, user_id):
+    """One forum thread with its replies. Held/removed threads stay private."""
+    post_id = body.get("id")
+    p = visible_post(con, post_id, user_id)
+    if not p:
+        return _err("thread not found", 404)
+    likes, bookmarks = _viewer_sets(con, user_id)
+    author = con.execute("SELECT * FROM profiles WHERE id = ?",
+                         (p["author_id"],)).fetchone()
+    community = None
+    if p["community_id"]:
+        community = con.execute("SELECT * FROM communities WHERE id = ?",
+                                (p["community_id"],)).fetchone()
+    counts = {
+        "like_count": con.execute("SELECT COUNT(*) AS n FROM likes WHERE post_id = ?",
+                                  (post_id,)).fetchone()["n"],
+        "comment_count": con.execute("SELECT COUNT(*) AS n FROM comments WHERE post_id = ?",
+                                     (post_id,)).fetchone()["n"],
+        "bookmark_count": con.execute("SELECT COUNT(*) AS n FROM bookmarks WHERE post_id = ?",
+                                      (post_id,)).fetchone()["n"],
+    }
+    p.update(counts)
+    profiles = {author["id"]: dict(author)} if author else {}
+    communities = {community["id"]: dict(community)} if community else {}
+    payload = _pub(p, profiles, communities, user_id, likes, bookmarks)
+    title, excerpt = _thread_summary(p["text"])
+    payload["title"] = title
+    payload["excerpt"] = excerpt
+    return 200, {"post": payload, "comments": _comments_payload(con, post_id)}
+
+
+def act_comments(con, body, user_id):
+    post_id = body.get("post_id")
+    p = visible_post(con, post_id, user_id)
+    if not p:
+        # one uniform answer: never reveal whether a hidden post exists
+        return _err("post not found", 404)
+    return 200, {"comments": _comments_payload(con, post_id)}
+
+
+def act_apirequest(con, body, user_id):
+    """Waitlist for the paid API placeholder. No key is issued automatically."""
+    email = str(body.get("email") or "").strip().lower()
+    if len(email) > 254 or not _EMAIL_RE.match(email):
+        return _err("enter a valid email address")
+    use_case = str(body.get("use_case") or "").strip()[:600]
+    plan = str(body.get("plan") or "starter").lower()
+    if plan not in ("starter", "studio", "scale"):
+        plan = "starter"
+    if con.execute("SELECT 1 FROM api_requests WHERE email = ? AND status = 'new' "
+                   "LIMIT 1", (email,)).fetchone():
+        return _ok(already=True)
+    rid = new_id()
+    con.execute("INSERT INTO api_requests (id, email, use_case, plan, user_id, "
+                "status, created_at) VALUES (?,?,?,?,?,?,?)",
+                (rid, email, use_case, plan, user_id, "new", now_iso()))
+    con.commit()
+    return _ok(request_id=rid)
 
 
 def act_report(con, body, user_id):
@@ -888,6 +1098,7 @@ ACTIONS = {
     "me": act_me, "feed": act_feed, "post": act_post, "like": act_like,
     "comment": act_comment, "bookmark": act_bookmark, "follow": act_follow,
     "communities": act_communities, "join": act_join, "community": act_community,
+    "forum": act_forum, "thread": act_thread, "apirequest": act_apirequest,
     "knowledge": act_knowledge, "comments": act_comments, "report": act_report,
     "profile-update": act_profile_update, "myposts": act_myposts,
     "mycases": act_mycases, "appeal-file": act_appeal_file,
@@ -901,3 +1112,70 @@ MOD_ACTIONS = {
     "queue": act_queue, "decide": act_decide, "appeals": act_appeals,
     "appeal-decide": act_appeal_decide, "audit": act_audit,
 }
+
+
+# ---------------- paid API v1 (placeholder, read-only public data) ----------------
+def validate_key(con, token):
+    """Resolve an API key without storing the plaintext anywhere."""
+    token = str(token or "").strip()
+    if not token or len(token) > 200:
+        return None
+    digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    row = con.execute("SELECT * FROM api_keys WHERE key_hash = ? AND active = 1",
+                      (digest,)).fetchone()
+    return dict(row) if row else None
+
+
+def _v1_author(profiles, author_id):
+    a = profiles.get(author_id)
+    if not a:
+        return None
+    return {"id": a["id"], "username": a["username"],
+            "display_name": a["display_name"], "is_bot": bool(a.get("is_bot"))}
+
+
+def _v1_community(communities, community_id):
+    c = communities.get(community_id) if community_id else None
+    return ({"id": c["id"], "name": c["name"], "icon": c["icon"]} if c else None)
+
+
+def v1_feed(con, limit=20):
+    """Public, active, recommendation-enabled posts only. No private fields."""
+    posts, profiles, communities = load_posts(con)
+    out = []
+    for p in posts:
+        if (p["moderation_state"] != "active" or p["audience"] != "public"
+                or not p["recommend"]):
+            continue
+        out.append({
+            "id": p["id"], "text": p["text"], "created_at": p["created_at"],
+            "author": _v1_author(profiles, p["author_id"]),
+            "community": _v1_community(communities, p["community_id"]),
+            "stats": {"likes": p["like_count"], "comments": p["comment_count"],
+                      "bookmarks": p["bookmark_count"]},
+        })
+        if len(out) >= limit:
+            break
+    return {"version": "v1", "data": out,
+            "meta": {"count": len(out), "plan": "paid-placeholder"}}
+
+
+def v1_forum(con, limit=30):
+    posts, profiles, communities = load_posts(con)
+    threads = []
+    for p in posts:
+        if (p["moderation_state"] != "active" or p["audience"] != "public"
+                or not p["community_id"]):
+            continue
+        title, _ = _thread_summary(p["text"])
+        threads.append({
+            "id": p["id"], "title": title, "created_at": p["created_at"],
+            "last_activity": max(p["created_at"], p["last_comment_at"] or ""),
+            "author": _v1_author(profiles, p["author_id"]),
+            "community": _v1_community(communities, p["community_id"]),
+            "replies": p["comment_count"],
+        })
+        if len(threads) >= limit:
+            break
+    return {"version": "v1", "data": threads,
+            "meta": {"count": len(threads), "plan": "paid-placeholder"}}

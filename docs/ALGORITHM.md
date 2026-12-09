@@ -82,7 +82,9 @@ else:                           decision = REMOVE    (only with conf ≥ 0.8 and
 
 **Ranking gate:** `removed` posts are never shown to anyone; `restricted`
 posts are excluded from For You / Popular / Branch Out / Discover but remain
-visible via profile/direct access and to their permitted audience.
+visible via profile/direct access and to their permitted audience. Public feed,
+forum, and API payloads do not expose `moderation_state` or
+`moderation_note`; the author sees both only in the creator portal.
 
 ### A4. Worked examples (demo data)
 
@@ -99,39 +101,47 @@ Eligibility gates (applied before any ranking):
 - **C1** audience includes viewer (`canView`)
 - **C2** recommendation permission for out-of-graph content (`canRecommend`)
 - **C3** moderation state gate (Part A ranking gate)
-- **C4** user preferences (show less/more, hidden topics, personalization off → chronological)
+- **C4** no viewer preferences are stored yet; the escape hatch is the
+  chronological Latest tab
 
-Scoring (additive):
+Scoring (additive, then a diversity pass):
 
 | Signal | Weight |
 |--------|--------|
-| Interest overlap | +6 per shared interest |
-| Approved connection | +14 |
+| Approved connection | +15 |
 | Followed account | +9 |
-| Community membership | +8 |
-| Community content (non-member) | +5 |
-| Recency | up to +10, `max(0, 10 − hours × 0.4)` |
-| Positive feedback | +min(5, likes) |
-| Active discussion | +3 |
-| User saved related topic | +4 |
-| Own posts | +6 |
-| "Show more" match | +8 |
-| "Show less" match | −20 |
-| Engagement-bait language | −12 |
+| Joined community | +8 |
+| Community discovery (not joined) | +3 |
+| Shared interest | +3.5 each, capped at 3 interests |
+| Prior engagement with author | `+min(6, 1.5 × √w)`, `w = likes + 2×comments + bookmarks` |
+| Recency | `+14 × exp(−hours / 48)`; extra +2 when ≤ 2 h old |
+| Genuine engagement | `+min(18, 3.5·ln(1+likes) + 5·ln(1+comments) + 4·ln(1+bookmarks))` |
+| Own post | +4 |
+| Member reports | `−min(14, 6·ln(1+reports))` |
+| Urgency language | −12 |
+| Labelled bot author | −2 (tie-break only; never hidden) |
 
-Anti-manipulation: controversy is never a signal; popularity is capped;
-urgency vocabulary demotes; no signal rewards time-spent or scroll depth.
+Ties break by `created_at` then post id. After scoring, a greedy diversity pass
+re-ranks the pool and subtracts `7 × (same author in the last 3)` and
+`4 × (same community in the last 4)`. This prevents one account or one room
+from filling the page without banning it from the feed.
+
+Anti-manipulation: controversy is never a signal; engagement is log-scaled and
+capped; urgency vocabulary demotes; reports demote; no signal rewards
+time-spent or scroll depth.
 
 ## Part C — Feed modes
 
 - **For You** — ranked mix (Part B). Community posts mixed in by design.
 - **Following** — chronological; follows + self + joined communities only.
 - **Latest** — chronological across eligible posts (escape hatch).
-- **Popular** — platform-wide by genuine engagement: `likes + 2×comments`,
-  recency tiebreak; eligibility C1 only; no personalization.
+- **Popular** — platform-wide by genuine engagement:
+  `5·ln(1+likes) + 7·ln(1+comments) + 4·ln(1+bookmarks)`, recency tiebreak;
+  eligibility C1 only; no personalization.
 - **Branch Out** — beyond the bubble: public, recommendation-allowed content
   from non-connections/non-follows and unjoined communities; C1+C2+C3; ranked
-  by Part B with "Why am I seeing this?" explanations.
+  by Part B with the same diversity pass and "Why am I seeing this?"
+  explanations.
 
 ## Part D — Healthy metrics (proposed evaluation)
 

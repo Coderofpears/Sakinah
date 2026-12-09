@@ -28,11 +28,12 @@ import time
 import urllib.error
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 import ai
 import api
 import auth
+import bots
 import db
 import seed
 
@@ -96,7 +97,7 @@ def rate_ok(bucket, ip, limit):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "Sakinah/3.0"
+    server_version = "Sakinah/3.1"
 
     # ---- helpers ----
     def _send(self, code, body=b"", ctype="application/json", extra=None):
@@ -136,6 +137,10 @@ class Handler(BaseHTTPRequestHandler):
     def _bearer(self):
         h = self.headers.get("Authorization", "")
         return h[7:].strip() if h.lower().startswith("bearer ") else ""
+
+    def _api_key(self):
+        return (self.headers.get("X-API-Key", "").strip()
+                or self._bearer())
 
     def _client_ip(self):
         peer = self.client_address[0]
@@ -200,6 +205,8 @@ class Handler(BaseHTTPRequestHandler):
             }, extra=self._cors())
         if path.startswith("/ai/"):
             return self._send(404, {"error": "not found"}, extra=self._cors())
+        if path == "/api/v1" or path.startswith("/api/v1/"):
+            return self._v1(path)
         if path.startswith("/api/"):
             return self._send(405, {"error": "use POST"}, extra=self._cors())
         return self._static(path)
@@ -265,6 +272,8 @@ class Handler(BaseHTTPRequestHandler):
 
         if path.startswith("/api/mod/"):
             return self._mod_action(path[len("/api/mod/"):], ip)
+        if path.startswith("/api/v1"):
+            return self._send(405, {"error": "use GET"})
         if path.startswith("/api/"):
             return self._api_action(path[len("/api/"):], ip)
         return self._send(404, {"error": "not found"})
@@ -369,6 +378,8 @@ class Handler(BaseHTTPRequestHandler):
     def _api_action(self, action, ip):
         if not action or not rate_ok("api", ip, RATE_LIMIT):
             return self._send(429, {"error": "rate limit exceeded — please slow down"})
+        if action == "apirequest" and not rate_ok("apirequest", ip, 6):
+            return self._send(429, {"error": "too many requests — please wait"})
         body = self._json_body()
         if body is None:
             return self._send(400, {"error": "invalid JSON"})
@@ -404,6 +415,49 @@ class Handler(BaseHTTPRequestHandler):
                 action, body, user_id, role,
                 display_name["display_name"] if display_name else "mod", con)
             return self._send(code, payload)
+        finally:
+            con.close()
+
+    # ---- paid API v1 (placeholder) ----
+    def _v1(self, path):
+        ip = self._client_ip()
+        if not rate_ok("v1", ip, 60):
+            return self._send(429, {"error": "rate limit exceeded — please slow down"},
+                              extra={"Cache-Control": "no-store"})
+        path = path.rstrip("/") or "/api/v1"
+        if path == "/api/v1/health":
+            return self._send(200, {
+                "ok": True, "service": "sakinah-api", "version": "v1",
+                "billing": "paid-placeholder", "endpoints": ["feed", "forum"],
+            }, extra={"Cache-Control": "no-store"})
+        token = self._api_key()
+        if not token:
+            return self._send(401, {
+                "error": "paid API key required",
+                "request_access": "/#api",
+                "plans": ["starter", "studio", "scale"],
+            }, extra={"Cache-Control": "no-store"})
+        con = db.connect()
+        try:
+            key = api.validate_key(con, token)
+            if not key:
+                return self._send(401, {"error": "invalid or inactive API key"},
+                                  extra={"Cache-Control": "no-store"})
+            qs = parse_qs(urlparse(self.path).query)
+            try:
+                limit = int((qs.get("limit") or ["20"])[0])
+            except (TypeError, ValueError):
+                limit = 20
+            limit = min(50, max(1, limit))
+            if path == "/api/v1/feed":
+                payload = api.v1_feed(con, limit)
+            elif path == "/api/v1/forum":
+                payload = api.v1_forum(con, limit)
+            else:
+                return self._send(404, {"error": "not found"},
+                                  extra={"Cache-Control": "no-store"})
+            payload["meta"]["plan"] = key["plan"]
+            return self._send(200, payload, extra={"Cache-Control": "no-store"})
         finally:
             con.close()
 
@@ -467,6 +521,8 @@ def main():
     made = seed.seed_all()
     if made:
         print("seeded: " + ", ".join(made), flush=True)
+    if os.environ.get("SAKINAH_BOTS", "1") != "0":
+        bots.start_worker()
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     print("Sakinah server listening on 0.0.0.0:%d (www=%s, key=%s, db=%s)" % (
         PORT, WWW, "configured" if ai.OR_KEY else "MISSING", db.DB_PATH), flush=True)

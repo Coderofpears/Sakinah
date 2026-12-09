@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#14532d">
-<meta name="description" content="Sakinah — a calmer social space. Read public posts without an account; consent-based audiences, verified knowledge, appealable moderation, and a feed that slows itself after 60 minutes.">
+<meta name="description" content="Sakinah — a calmer social space. Read public discussions without an account; consent-based audiences, community forums, and appealable moderation.">
 <meta property="og:title" content="Sakinah — a calmer social space">
-<meta property="og:description" content="Read public posts without an account. Consent-based visibility, tabayyun before amplification, and an attention guard that slows the feed after 60 minutes.">
+<meta property="og:description" content="Read public discussions without an account. Consent-based visibility, community forums, and moderation you can appeal.">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Sakinah — a calmer social space</title>
@@ -65,6 +65,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--green-3);box-shadow:0
 .chip.warn{background:var(--amber-soft);border-color:#fde68a;color:var(--amber)}
 .chip.bad{background:#fee2e2;border-color:#fecaca;color:var(--red)}
 .chip.gold{background:#fdf6e3;border-color:#efdca8;color:#8a6116}
+.chip.bot{background:#f5f3ff;border-color:#ddd6fe;color:#5b21b6}
 .note{font-size:12.5px;color:var(--amber);background:var(--amber-soft);border-radius:10px;padding:8px 11px;line-height:1.45}
 .empty-state{color:var(--muted);text-align:center;padding:34px 16px;font-size:14px;line-height:1.6}
 .link{border:0;background:none;color:var(--green-2);font-weight:650;padding:0;min-height:0;text-decoration:underline;text-underline-offset:2px}
@@ -254,6 +255,42 @@ button.rail-profile:hover{background:var(--soft-2)}
 .match-card{background:var(--soft);border:1px solid #b9e3cc;border-radius:12px;padding:12px 14px}
 .match-card b{display:block;margin:7px 0 5px;color:var(--green);font-size:14px}
 .match-card .small{line-height:1.55}
+
+/* ---------- forum ---------- */
+.forum-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:13px 14px}
+.forum-bar input{flex:1;min-width:180px}
+.forum-bar select{width:auto;min-width:185px;max-width:100%}
+.forum-stats{display:flex;gap:7px;flex-wrap:wrap}
+.forum-row{display:flex;align-items:center;gap:13px;padding:14px 16px;cursor:pointer;transition:border-color .15s,background .15s}
+.forum-row:hover,.forum-row:focus-visible{border-color:#bcdccb;background:var(--soft-2);outline:none}
+.forum-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.forum-title{font-size:14.5px;color:var(--green);line-height:1.35;overflow-wrap:anywhere}
+.forum-excerpt{font-size:13px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
+.forum-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
+.forum-count{flex:none;text-align:center;min-width:52px;border-left:1px solid var(--line-2);padding-left:13px}
+.forum-count b{display:block;font-size:17px;color:var(--green);line-height:1.2}
+.forum-count span{font-size:10.5px;color:var(--muted)}
+.thread-replies{display:flex;flex-direction:column;gap:10px}
+.thread-replies .cm-body{background:#fff}
+
+/* ---------- paid API page ---------- */
+.price-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(176px,1fr));gap:10px}
+.price-card{display:flex;flex-direction:column;gap:7px;padding:15px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.price-card.featured{border-color:#b9e3cc;background:linear-gradient(145deg,var(--soft),#fff 75%)}
+.price-card h3{font-size:13.5px;color:var(--green);letter-spacing:-.2px}
+.price{font-family:var(--serif);font-size:27px;line-height:1;color:var(--green);letter-spacing:-.8px}
+.price small{font-family:system-ui,sans-serif;font-size:11px;color:var(--muted);letter-spacing:0;font-weight:600}
+.price-list{margin:0;padding-left:17px;font-size:12.5px;color:var(--muted);line-height:1.65}
+.price-card .chip{align-self:flex-start}
+.api-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.api-table th,.api-table td{text-align:left;padding:8px 6px;border-top:1px solid var(--line-2);vertical-align:top}
+.api-table th{font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);border-top:0}
+.api-table td code{font-size:11.5px;background:var(--bg);padding:2px 5px;border-radius:5px;overflow-wrap:anywhere}
+.api-note{font-size:12px;color:var(--muted);line-height:1.6}
+.api-form{display:flex;flex-direction:column;gap:9px}
+.api-form .row{flex-wrap:wrap}
+.api-form .row select{flex:1;min-width:150px}
+.code-block{background:#0f241b;color:#d7f0e2;border-radius:11px;padding:12px 14px;font-size:11.8px;line-height:1.6;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre}
 .events-list{display:flex;flex-direction:column;gap:11px}
 .event-card{display:flex;gap:13px;align-items:flex-start}
 .event-card .date-chip{width:52px;height:52px;border-radius:12px}
@@ -332,6 +369,11 @@ button.rail-profile:hover{background:var(--soft-2)}
   .ask-card .row{flex-wrap:wrap}
   .ask-card input{flex-basis:100%}
   .ask-card .btn{width:100%}
+  .forum-bar input{flex-basis:100%}
+  .forum-bar select{width:100%}
+  .forum-row{align-items:flex-start;padding:13px}
+  .forum-count{min-width:44px;padding-left:10px}
+  .api-form .row select{flex-basis:100%}
   .msgs{max-height:none}
 }
 </style>
@@ -370,6 +412,7 @@ button.rail-profile:hover{background:var(--soft-2)}
 <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
 <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></symbol>
 <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 4 5.6 4 9s-1.5 6.5-4 9c-2.5-2.5-4-5.6-4-9s1.5-6.5 4-9Z"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></symbol>
 <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
 </defs>
 </svg>
@@ -421,7 +464,7 @@ button.rail-profile:hover{background:var(--soft-2)}
 <script>
 "use strict";
 // ================= config, state, helpers =================
-const VERSION = "Sakinah v3.0.0";
+const VERSION = "Sakinah v3.1.0";
 const AI = { on: false, reachable: false, status: null };
 const ATT_KEY = "sakinah_feed_seconds";
 const ATT = { seconds: Math.max(0, Number(sessionStorage.getItem(ATT_KEY) || 0) || 0) };
@@ -441,7 +484,8 @@ let S = {
   convId: null,
   unread: 0,
   railData: null,
-  knowledge: [],
+  forum: { threads: [], communities: [], stats: {}, q: "", comm: "" },
+  threadId: null,
   feed: { gen: 0, offset: 0, hasMore: true, loading: false, pass: 0, seen: new Set(), observer: null }
 };
 const $ = s => document.querySelector(s);
@@ -694,8 +738,8 @@ function renderChrome() {
   const name = S.profile?.display_name || S.user?.email || "Guest";
   const color = S.profile?.avatar_color || "#14532d";
   const topNav = member
-    ? [["feed", "Feed", "home"], ["communities", "Communities", "users"], ["knowledge", "Knowledge", "book"], ["events", "Events", "calendar"], ["messages", "Messages", "chat"]]
-    : [["feed", "Feed", "home"], ["communities", "Communities", "users"], ["knowledge", "Knowledge", "book"], ["events", "Events", "calendar"]];
+    ? [["feed", "Feed", "home"], ["communities", "Communities", "users"], ["forum", "Forum", "chat"], ["events", "Events", "calendar"], ["messages", "Messages", "chat"]]
+    : [["feed", "Feed", "home"], ["communities", "Communities", "users"], ["forum", "Forum", "chat"], ["events", "Events", "calendar"]];
   $("#tb-center").innerHTML = topNav.map(([k, l, i]) =>
     '<button class="tnav ' + (S.view === k ? "on" : "") + '" data-go="' + k + '" aria-label="' + l + '" title="' + l + '">' + ic(i) + "<span>" + l + "</span></button>").join("");
   $("#tb-actions").innerHTML = member
@@ -719,16 +763,16 @@ function renderChrome() {
   } else {
     left += '<div class="rail-profile"><span class="avatar" style="background:#2f8f6d">S</span><div style="min-width:0"><b>Guest reader</b><div class="tiny muted">Public feed · no account</div></div></div>';
   }
-  left += '<div class="rail-menu">' + railLink("feed", "Feed", "home") + railLink("communities", "Communities", "users") + railLink("knowledge", "Knowledge", "book") + railLink("events", "Events", "calendar");
+  left += '<div class="rail-menu">' + railLink("feed", "Feed", "home") + railLink("communities", "Communities", "users") + railLink("forum", "Forum", "chat") + railLink("events", "Events", "calendar");
   if (member) left += railLink("messages", "Messages", "chat") + railLink("portal", "Your space", "moon");
   left += '</div><div class="rail-sep"></div><div class="rail-menu">';
   if (member) left += railLink("settings", "Settings", "gear");
   if (staff) left += railLink("moderation", "Moderation", "scales");
+  left += railLink("api", "Developer API", "code");
   left += "</div>";
   if (!member) {
     left += '<div class="rail-cta"><b>Make it yours</b><p>Join to post, reply, save, follow, and message — with consent-based audiences and no attention traps.</p><button class="btn primary block" id="rail-join">Join Sakinah</button><button class="btn ghost block" id="rail-login" style="margin-top:7px">Log in</button></div>';
   }
-  left += '<div class="tiny muted" style="padding:2px 4px 6px;line-height:1.6">Sakinah · public edition<br>Qur\'an 49:6 · tabayyun</div>';
   $("#leftrail").innerHTML = left;
   if (!member) {
     const rj = $("#rail-join"); if (rj) rj.onclick = () => openAuth("signup");
@@ -736,8 +780,8 @@ function renderChrome() {
   }
 
   const bnavItems = member
-    ? [["feed", "Feed", "home"], ["communities", "Community", "users"], ["knowledge", "Knowledge", "book"], ["messages", "Messages", "chat"], ["portal", "Your space", "moon"]]
-    : [["feed", "Feed", "home"], ["communities", "Community", "users"], ["knowledge", "Knowledge", "book"], ["events", "Events", "calendar"]];
+    ? [["feed", "Feed", "home"], ["communities", "Community", "users"], ["forum", "Forum", "chat"], ["messages", "Messages", "chat"], ["portal", "Your space", "moon"]]
+    : [["feed", "Feed", "home"], ["communities", "Community", "users"], ["forum", "Forum", "chat"], ["events", "Events", "calendar"]];
   let bn = bnavItems.map(([k, l, i]) =>
     '<button class="bnav-btn ' + (S.view === k ? "on" : "") + '" data-go="' + k + '">' + ic(i) + "<span>" + l + "</span>" +
     (k === "messages" ? '<span class="dot" id="nav-msg-dot" style="display:none"></span>' : "") + "</button>").join("");
@@ -754,7 +798,9 @@ function renderView() {
     case "feed": return renderFeed();
     case "communities": return renderCommunities();
     case "community": return renderCommunity(S.commId);
-    case "knowledge": return renderKnowledge();
+    case "forum": return renderForum();
+    case "thread": return renderThread(S.threadId);
+    case "api": return renderApiPage();
     case "events": return renderEvents();
     case "messages": return renderMessages();
     case "conversation": return renderConversation(S.convId);
@@ -770,12 +816,14 @@ function go(view) {
   S.view = view;
   if (view !== "community") S.commId = null;
   if (view !== "conversation") S.convId = null;
+  if (view !== "thread") S.threadId = null;
   renderChrome();
   renderView();
   window.scrollTo(0, 0);
   const m = $("#main"); if (m) m.focus({ preventScroll: true });
 }
 function openCommunity(id) { S.commId = id; S.view = "community"; renderChrome(); renderCommunity(id); window.scrollTo(0, 0); }
+function openThread(id) { S.threadId = id; S.view = "thread"; renderChrome(); renderThread(id); window.scrollTo(0, 0); }
 function openConversation(id) {
   if (!requireMember("Log in to read your messages.")) return;
   S.convId = id; S.view = "conversation"; renderChrome(); renderConversation(id); window.scrollTo(0, 0);
@@ -830,20 +878,7 @@ function renderRightRail() {
   });
   html += '<button class="link tiny" data-go="communities" style="margin-top:9px">Browse communities</button></div>';
 
-  html += '<div class="rail-card"><div class="rail-title">' + ic("shield") + 'How Sakinah works</div><div class="rail-principles">' +
-    '<div class="principle">' + ic("check") + "<span><b>Consent first:</b> your chosen audience decides who sees each post.</span></div>" +
-    '<div class="principle">' + ic("check") + "<span><b>Tabayyun:</b> unverified claims are held for human review.</span></div>" +
-    '<div class="principle">' + ic("check") + "<span><b>Appealable:</b> every moderation action can go to a human.</span></div>" +
-    '<div class="principle">' + ic("moon") + "<span><b>Attention guard:</b> the feed slows after 60 minutes.</span></div>" +
-    "</div></div>";
-  const aiLabel = AI.on ? "AI decider live" : AI.reachable ? "AI key not configured" : "AI proxy offline";
-  const aiDetail = AI.on
-    ? esc(AI.status?.decider_model || "OpenRouter reasoning model") + " · server-side key"
-    : AI.reachable
-      ? "The Pi is up; add the OpenRouter key on the server to switch AI review on. Keyword moderation stays active."
-      : "Keyword moderation stays active; live AI resumes when the Pi is reachable.";
-  html += '<div class="rail-card"><div class="ai-line"><span class="ai-dot ' + (AI.on ? "" : "off") + '"></span><span>' + aiLabel + '</span></div><div class="tiny muted" style="margin-top:6px">' +
-    aiDetail + "</div></div>";
+  html += '<div class="rail-card"><div class="rail-title">' + ic("chat") + 'Forum</div><div class="tiny muted" style="line-height:1.55">Ask a question, share a source, or help someone think it through. Every community has a thread.</div><button class="btn ghost block sm" data-go="forum" style="margin-top:10px">Open the forum</button></div>';
   rail.innerHTML = html;
 }
 function renderEventStrip() {
@@ -875,14 +910,14 @@ function skeletonHtml(n) {
 }
 function emptyFeedHtml() {
   if (!S.user && S.feedMode === "following") return '<div class="card empty-state"><b>Following is for members.</b><div style="margin-top:4px">Join to follow people and see their posts here.</div><button class="btn primary sm" data-open-auth="signup" style="margin-top:11px">Join Sakinah</button></div>';
-  return '<div class="card empty-state">Nothing here yet.<div class="tiny" style="margin-top:4px">Try Latest, or explore communities and verified knowledge.</div></div>';
+  return '<div class="card empty-state">Nothing here yet.<div class="tiny" style="margin-top:4px">Try Latest, or explore communities and the forum.</div></div>';
 }
 function renderFeed() {
   const member = !!S.user;
   const name = S.profile?.display_name || "";
   const first = (name || "friend").split(" ")[0];
   const composer = member
-    ? '<section class="card composer"><div class="row"><div class="avatar" style="background:' + esc(S.profile?.avatar_color || "#14532d") + '">' + esc(initials(name)) + '</div><div style="min-width:0"><b id="greet">Assalamu alaikum, ' + esc(first) + '</b><div class="tiny muted">Share something beneficial. The decider reviews your draft before you post.</div></div></div>' +
+    ? '<section class="card composer"><div class="row"><div class="avatar" style="background:' + esc(S.profile?.avatar_color || "#14532d") + '">' + esc(initials(name)) + '</div><div style="min-width:0"><b id="greet">Assalamu alaikum, ' + esc(first) + '</b><div class="tiny muted">Share something beneficial. Posts are reviewed before publishing.</div></div></div>' +
       '<textarea id="c-text" rows="3" maxlength="4000" placeholder="Share a sourced reminder, a lesson, a gentle observation…" aria-label="Write a post"></textarea><div id="ai-draft"></div>' +
       '<div class="composer-row"><select id="c-aud" aria-label="Audience"><option value="public">🌍 Public</option><option value="connections">🤝 Connections</option><option value="onlyme">🔒 Only me</option></select>' +
       '<select id="c-comm" aria-label="Community"><option value="">No community</option></select><span class="spacer"></span><button class="btn primary" id="c-pub">Publish</button></div>' +
@@ -985,7 +1020,7 @@ function updateFeedEnd() {
   }
   const n = S.feed.seen.size;
   sentinel.innerHTML = '<div class="feed-end"><div class="end-mark">' + ic("check") + "</div><b>You\'re all caught up</b><div class=\"tiny\">" + n + " post" + (n === 1 ? "" : "s") + " shown. No endless loop, no urgency counters.</div>" +
-    (S.user ? '<button class="btn ghost sm" data-go="knowledge" style="margin-top:5px">Visit the knowledge base</button>' : '<button class="btn primary sm" data-open-auth="signup" style="margin-top:5px">Join the conversation</button>') + "</div>";
+    (S.user ? '<button class="btn ghost sm" data-go="forum" style="margin-top:5px">Browse the forum</button>' : '<button class="btn primary sm" data-open-auth="signup" style="margin-top:5px">Join the conversation</button>') + "</div>";
 }
 function attachFeedObserver(gen) {
   if (!S.feed.hasMore) return;
@@ -1003,20 +1038,16 @@ function postHtml(p) {
   const mine = S.user && a.id === S.user.id;
   const liked = !!p.liked_by_me, saved = !!p.bookmarked_by_me;
   const aud = { public: "Public", connections: "Connections", custom: "Custom", onlyme: "Only me" }[p.audience] || p.audience;
-  const modChip = p.moderation_state === "restricted" ? '<span class="chip warn">restricted</span>'
-    : p.moderation_state === "held" ? '<span class="chip warn">held for review</span>'
-    : p.moderation_state === "removed" ? '<span class="chip bad">removed</span>' : "";
   const why = (p.why && p.why.length)
     ? '<details class="why"><summary>Why this post?</summary><div>' + esc(p.why.join(" · ")) + (typeof p.score === "number" ? " · score " + p.score : "") + "</div></details>"
     : "";
   return '<article class="card post" data-post="' + p.id + '">' +
     '<div class="post-head"><div class="avatar" style="background:' + esc(a.avatar_color || "#14532d") + '">' + esc(initials(a.display_name)) + '</div>' +
-    '<div class="post-meta"><div class="post-name"><b>' + esc(a.display_name || "Member") + '</b><span class="uname">@' + esc(a.username || "") + '</span></div>' +
+    '<div class="post-meta"><div class="post-name"><b>' + esc(a.display_name || "Member") + "</b>" + (a.is_bot ? '<span class="chip bot">bot</span>' : "") + '<span class="uname">@' + esc(a.username || "") + '</span></div>' +
     '<div class="post-sub"><span title="' + esc(fmtTime(p.created_at)) + '">' + esc(relTime(p.created_at)) + "</span><span>·</span>" +
     (p.community ? '<span class="chip rec">' + esc(((p.community.icon || "") + " " + p.community.name).trim()) + "</span>" : "") +
-    '<span class="chip">' + esc(aud) + "</span>" + modChip + "</div></div></div>" +
-    '<div class="post-text">' + esc(p.text) + "</div>" +
-    (p.moderation_note ? '<div class="note">' + esc(p.moderation_note) + "</div>" : "") + why +
+    '<span class="chip">' + esc(aud) + "</span></div></div></div>" +
+    '<div class="post-text">' + esc(p.text) + "</div>" + why +
     '<div class="post-actions">' +
     '<button class="act like ' + (liked ? "on" : "") + '" data-like="' + p.id + '" aria-label="Like" aria-pressed="' + (liked ? "true" : "false") + '">' + ic("heart") + '<span data-likes>' + Number(p.likes || 0) + "</span></button>" +
     '<button class="act" data-cm="' + p.id + '" aria-label="Comments">' + ic("comment") + '<span data-cnt>' + Number(p.comments || 0) + "</span></button>" +
@@ -1040,7 +1071,7 @@ async function toggleComments(id, article) {
 }
 function cmHtml(c) {
   const a = c.author || {};
-  return '<div class="cm' + (c.parent_id ? " reply" : "") + '"><span class="avatar sm" style="background:' + esc(a.avatar_color || "#14532d") + '">' + esc(initials(a.display_name)) + '</span><div class="cm-body"><b>' + esc(a.display_name || "Member") + '</b><span class="when">' + esc(relTime(c.created_at)) + "</span><div>" + esc(c.text) + "</div></div></div>";
+  return '<div class="cm' + (c.parent_id ? " reply" : "") + '"><span class="avatar sm" style="background:' + esc(a.avatar_color || "#14532d") + '">' + esc(initials(a.display_name)) + '</span><div class="cm-body"><b>' + esc(a.display_name || "Member") + "</b>" + (a.is_bot ? ' <span class="chip bot">bot</span>' : "") + '<span class="when">' + esc(relTime(c.created_at)) + "</span><div>" + esc(c.text) + "</div></div></div>";
 }
 function renderComments(slot, comments, postId, article) {
   const list = comments.length ? comments.map(cmHtml).join("") : '<div class="tiny muted">No comments yet — be the first to say something beneficial.</div>';
@@ -1070,7 +1101,7 @@ async function aiDraft() {
   if (!box || !ta) return;
   const text = ta.value.trim();
   if (text.length < 15) { box.innerHTML = ""; return; }
-  box.innerHTML = '<div class="card"><span class="tiny muted"><span class="spinner"></span> AI decider reviewing your draft…</span></div>';
+  box.innerHTML = '<div class="card"><span class="tiny muted"><span class="spinner"></span> Reviewing your draft…</span></div>';
   try {
     const r = await aiPost("/ai/decide", { text });
     const still = $("#c-text");
@@ -1155,76 +1186,156 @@ async function renderCommunity(id) {
   }
 }
 
-// ================= knowledge =================
-async function renderKnowledge() {
+// ================= forum =================
+async function renderForum() {
   const box = $("#main");
   if (!box) return;
   const member = !!S.user;
-  box.innerHTML = '<div class="view"><div class="view-head"><div><h1>Knowledge</h1><div class="sub">Verified entries carry sources. Matching is honest about confidence — when unsure, it says so.</div></div></div>' +
-    '<section class="card ask-card"><div class="row"><input id="k-q" placeholder="Ask a question — e.g. what does the Qur\'an say about gossip?" aria-label="Ask a question"><button class="btn primary" id="k-ask">Ask</button></div>' +
-    '<div class="k-match" id="k-match"></div>' +
-    '<div class="ai-note">' + (member && AI.on ? "AI semantic matching is live (" + esc(AI.status?.knowledge_model || "OpenRouter") + "). Answers link back to sourced entries." : member ? "Keyword matching is active. Live AI matching is unavailable right now — every answer still links back to its sources." : "Keyword matching is open to guests. Join to use AI-assisted matching when the model is available.") + "</div></section>" +
-    '<div class="kn-grid" id="k-list">' + skeletonHtml(2) + "</div></div>";
-  const input = $("#k-q"), ask = $("#k-ask");
-  const run = () => guard(() => askKnowledge());
-  ask.onclick = run;
-  input.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); run(); } };
+  box.innerHTML = '<div class="view"><div class="view-head"><div><h1>Forum</h1><div class="sub">Questions, sources, and patient answers. Threads live inside communities, so context travels with them.</div></div>' +
+    (member ? '<button class="btn primary" id="forum-new" style="margin-left:auto">New thread</button>' : '<button class="btn primary" data-open-auth="signup" style="margin-left:auto">Join to post</button>') + "</div>" +
+    '<section class="card forum-bar"><input id="forum-q" placeholder="Search threads" aria-label="Search forum threads" value="' + esc(S.forum.q) + '">' +
+    '<select id="forum-comm" aria-label="Filter by community"><option value="">All communities</option></select></section>' +
+    '<div class="row forum-stats" id="forum-stats" style="margin:2px 0 12px"></div>' +
+    '<div id="forum-list" class="feed-list">' + skeletonHtml(2) + "</div></div>";
+  const q = $("#forum-q"), comm = $("#forum-comm");
+  q.oninput = () => { S.forum.q = q.value; renderForumList(); };
+  comm.onchange = () => { S.forum.comm = comm.value; renderForumList(); };
+  if (member) $("#forum-new").onclick = startForumThread;
   try {
-    const j = await api("knowledge");
-    S.knowledge = j.entries || [];
-    renderKnowledgeList(S.knowledge);
+    const j = await api("forum");
+    S.forum.threads = j.threads || [];
+    S.forum.communities = j.communities || [];
+    S.forum.stats = j.stats || {};
+    if (comm) {
+      comm.innerHTML = '<option value="">All communities</option>' + S.forum.communities.map(c =>
+        '<option value="' + esc(c.id) + '">' + esc(((c.icon || "") + " " + c.name).trim()) + "</option>").join("");
+      comm.value = S.forum.comm;
+    }
+    renderForumList();
   } catch (e) {
-    const list = $("#k-list");
-    if (list) list.innerHTML = '<div class="card empty-state">Knowledge base unavailable: ' + esc(e.message) + "</div>";
+    const list = $("#forum-list");
+    if (list) list.innerHTML = '<div class="card empty-state">Forum unavailable: ' + esc(e.message) + "</div>";
   }
 }
-function renderKnowledgeList(entries) {
-  const list = $("#k-list");
+function renderForumList() {
+  const list = $("#forum-list"), stats = $("#forum-stats");
   if (!list) return;
-  if (!entries.length) { list.innerHTML = '<div class="card empty-state">No entries yet.</div>'; return; }
-  list.innerHTML = entries.map(k => {
-    const srcs = Array.isArray(k.sources) ? k.sources : [];
-    return '<article class="card kn-item" data-kn="' + k.id + '"><div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:4px">' +
-      (k.verified ? '<span class="chip rec">verified</span>' : '<span class="chip warn">unverified</span>') +
-      (k.category ? '<span class="chip">' + esc(k.category) + "</span>" : "") + "</div><b>" + esc(k.question) + '</b><div class="ans">' + esc(k.answer) + "</div>" +
-      (srcs.length ? '<div class="srcs">' + srcs.map(s => '<span class="chip">' + esc(s) + "</span>").join("") + "</div>" : "") +
-      "</article>";
-  }).join("");
-}
-async function askKnowledge() {
-  const q = ($("#k-q")?.value || "").trim();
-  const out = $("#k-match");
-  if (!out) return;
-  if (q.length < 3) { toast("Ask a fuller question.", true); return; }
-  out.innerHTML = '<div class="match-card"><span class="tiny muted"><span class="spinner"></span> Searching verified entries…</span></div>';
-  const entries = S.knowledge.length ? S.knowledge : ((await api("knowledge")).entries || []);
-  let match = null, rationale = "", degraded = false, via = "keywords";
-  if (S.user && AI.on) {
-    try {
-      const r = await aiPost("/ai/knowledge", { query: q, entries: entries.slice(0, 12) });
-      if (r.match_id) match = entries.find(k => String(k.id) === String(r.match_id)) || null;
-      rationale = r.rationale || "";
-      degraded = !!r.degraded;
-      via = "AI";
-    } catch { /* fall back to keyword matching */ }
-  }
-  if (!match && !rationale) {
-    try {
-      const j = await api("knowledge", { q });
-      match = j.match || null;
-      if (match) rationale = "Matched on shared keywords in the question and answer.";
-    } catch { /* ignore */ }
-  }
-  if (!match) {
-    out.innerHTML = '<div class="match-card"><span class="chip warn">no confident match</span><b>No verified entry matches this yet.</b><div class="small muted">Sakinah would rather admit uncertainty than invent an answer. Try different words' + (S.user ? " or read the entries below." : ", or join to ask with AI-assisted matching.") + "</div></div>";
+  const q = S.forum.q.trim().toLowerCase();
+  const comm = S.forum.comm;
+  let threads = S.forum.threads || [];
+  if (comm) threads = threads.filter(t => t.community && t.community.id === comm);
+  if (q) threads = threads.filter(t => [t.title, t.excerpt, t.text,
+    t.author?.display_name, t.author?.username, t.community?.name]
+    .join(" ").toLowerCase().includes(q));
+  if (stats) stats.innerHTML =
+    '<span class="chip rec">' + Number(S.forum.stats.threads || 0) + " threads</span>" +
+    '<span class="chip">' + Number(S.forum.stats.replies || 0) + " replies</span>" +
+    '<span class="chip">' + Number(S.forum.stats.communities || 0) + " active communities</span>";
+  if (!threads.length) {
+    list.innerHTML = '<div class="card empty-state"><b>No threads match.</b><div class="tiny" style="margin-top:4px">Try a different search, or start a thread from the feed composer.</div></div>';
     return;
   }
-  const srcs = Array.isArray(match.sources) ? match.sources : [];
-  out.innerHTML = '<div class="match-card"><div class="row" style="flex-wrap:wrap;gap:6px"><span class="chip rec">' + via + " match</span>" + (match.verified ? '<span class="chip">verified</span>' : '<span class="chip warn">unverified</span>') + (degraded ? '<span class="chip warn">degraded</span>' : "") + "</div><b>" + esc(match.question) + '</b><div class="small">' + esc(match.answer) + "</div>" +
-    (srcs.length ? '<div class="srcs" style="margin-top:7px">' + srcs.map(s => '<span class="chip">' + esc(s) + "</span>").join("") + "</div>" : "") +
-    (rationale ? '<div class="tiny muted" style="margin-top:7px">' + esc(rationale) + "</div>" : "") + "</div>";
-  const el = document.querySelector('[data-kn="' + match.id + '"]');
-  if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+  list.innerHTML = threads.map(t => {
+    const a = t.author || {};
+    return '<article class="card forum-row" data-thread="' + esc(t.id) + '" tabindex="0" role="button">' +
+      '<div class="forum-main"><div class="forum-title"><b>' + esc(t.title) + "</b></div>" +
+      (t.excerpt ? '<div class="forum-excerpt">' + esc(t.excerpt) + "</div>" : "") +
+      '<div class="forum-meta"><span class="chip rec">' + esc(((t.community?.icon || "") + " " + (t.community?.name || "")).trim()) + "</span>" +
+      "<span>" + esc(a.display_name || "Member") + "</span>" + (a.is_bot ? '<span class="chip bot">bot</span>' : "") +
+      "<span>·</span><span>" + esc(relTime(t.last_activity || t.created_at)) + "</span></div></div>" +
+      '<div class="forum-count"><b>' + Number(t.replies || 0) + "</b><span>" + (Number(t.replies || 0) === 1 ? "reply" : "replies") + "</span></div></article>";
+  }).join("");
+}
+function startForumThread() {
+  go("feed");
+  const sel = $("#c-comm"), ta = $("#c-text");
+  if (sel && S.forum.comm) sel.value = S.forum.comm;
+  if (ta) {
+    ta.scrollIntoView({ behavior: "smooth", block: "center" });
+    ta.focus();
+  }
+  toast("Write your thread in the composer, choose a community, then publish.");
+}
+async function renderThread(id) {
+  const box = $("#main");
+  if (!box) return;
+  box.innerHTML = '<div class="view"><button class="back-link" data-go="forum">' + ic("back") + 'Forum</button><div id="thread-wrap">' + skeletonHtml(1) + "</div></div>";
+  try {
+    const j = await api("thread", { id });
+    const p = j.post || {};
+    const a = p.author || {};
+    const mine = S.user && a.id === S.user.id;
+    const replies = j.comments || [];
+    const wrap = $("#thread-wrap");
+    if (!wrap) return;
+    wrap.innerHTML = '<article class="card post" data-post="' + esc(p.id) + '">' +
+      '<div class="post-head"><div class="avatar" style="background:' + esc(a.avatar_color || "#14532d") + '">' + esc(initials(a.display_name)) + '</div>' +
+      '<div class="post-meta"><div class="post-name"><b>' + esc(a.display_name || "Member") + "</b>" + (a.is_bot ? '<span class="chip bot">bot</span>' : "") + '<span class="uname">@' + esc(a.username || "") + '</span></div>' +
+      '<div class="post-sub">' + (p.community ? '<span class="chip rec">' + esc(((p.community.icon || "") + " " + p.community.name).trim()) + "</span>" : "") +
+      '<span title="' + esc(fmtTime(p.created_at)) + '">' + esc(relTime(p.created_at)) + "</span></div></div></div>" +
+      '<div class="post-text">' + esc(p.text) + "</div>" +
+      '<div class="post-actions">' +
+      '<button class="act like ' + (p.liked_by_me ? "on" : "") + '" data-like="' + esc(p.id) + '" aria-label="Like" aria-pressed="' + (p.liked_by_me ? "true" : "false") + '">' + ic("heart") + '<span data-likes>' + Number(p.likes || 0) + "</span></button>" +
+      '<button class="act save ' + (p.bookmarked_by_me ? "on" : "") + '" data-bm="' + esc(p.id) + '" aria-label="Save">' + ic("bookmark") + "<span>" + (p.bookmarked_by_me ? "Saved" : "Save") + "</span></button>" +
+      ((!mine && S.user) ? '<button class="act" data-msg="' + esc(a.id) + '">' + ic("send") + "<span>Message</span></button>" : "") +
+      '<span class="spacer"></span><button class="icon-btn" data-rp="' + esc(p.id) + '" data-rptext="' + esc(String(p.text || "").slice(0, 300)) + '" title="Report" aria-label="Report">' + ic("flag") + "</button></div></article>" +
+      '<section class="card"><div class="rail-title">' + ic("chat") + 'Replies <span class="chip">' + replies.length + "</span></div>" +
+      '<div class="cm-list thread-replies" id="thread-replies">' + (replies.length ? replies.map(cmHtml).join("") : '<div class="tiny muted">No replies yet. A thoughtful first answer is welcome.</div>') + "</div>" +
+      (S.user ? '<div class="cm-box"><textarea id="thread-reply" rows="3" maxlength="1000" placeholder="Write a reply…" aria-label="Write a reply"></textarea><div class="row"><span class="spacer"></span><button class="btn primary sm" id="thread-send">Reply</button></div></div>' :
+        '<div class="row" style="margin-top:12px"><span class="tiny muted">Join to reply.</span><span class="spacer"></span><button class="btn primary sm" data-open-auth="signup">Join Sakinah</button></div>') +
+      "</section>";
+    const send = $("#thread-send");
+    if (send) send.onclick = () => guard(async () => {
+      const ta = $("#thread-reply");
+      const text = (ta?.value || "").trim();
+      if (!text) { toast("Write a reply first.", true); return; }
+      await api("comment", { post_id: p.id, text });
+      toast("Reply posted.");
+      renderThread(p.id);
+    });
+  } catch (e) {
+    const wrap = $("#thread-wrap");
+    if (wrap) wrap.innerHTML = '<div class="card empty-state">Thread unavailable: ' + esc(e.message) + "</div>";
+  }
+}
+
+// ================= developer API =================
+function renderApiPage() {
+  const box = $("#main");
+  if (!box) return;
+  const plans = [
+    ["Starter", "$0", "waitlist", ["1,000 requests / day", "/feed and /forum", "Active public posts only", "Bot labels included", "Community email support"]],
+    ["Studio", "$29", "planned", ["50,000 requests / day", "Everything in Starter", "Per-community filters", "Thread metadata and counts", "Three keys, one project"]],
+    ["Scale", "$199", "planned", ["500,000 requests / day", "Everything in Studio", "Priority routing", "Invoicing and a written SLA", "Migration help"]]
+  ];
+  box.innerHTML = '<div class="view"><div class="view-head"><div><h1>Developer API</h1><div class="sub">Read-only public data for research, digests, and community tools. Early access is reviewed by hand; nothing is billed yet.</div></div><span class="chip gold">early access</span></div>' +
+    '<div class="price-grid">' + plans.map((p, i) =>
+      '<article class="price-card' + (i === 1 ? " featured" : "") + '"><span class="chip ' + (i === 1 ? "rec" : "") + '">' + esc(p[2]) + "</span><h3>" + esc(p[0]) + '</h3><div class="price">' + esc(p[1]) + ' <small>/ month</small></div><ul class="price-list">' +
+      p[3].map(f => "<li>" + esc(f) + "</li>").join("") + "</ul></article>").join("") + "</div>" +
+    '<section class="card" style="margin-top:12px"><div class="rail-title">' + ic("code") + 'Endpoints</div>' +
+    '<table class="api-table"><thead><tr><th>Method</th><th>Path</th><th>Returns</th></tr></thead><tbody>' +
+    '<tr><td>GET</td><td><code>/api/v1/health</code></td><td>Service status. No key required.</td></tr>' +
+    '<tr><td>GET</td><td><code>/api/v1/feed?limit=20</code></td><td>Active public posts with counts and bot labels.</td></tr>' +
+    '<tr><td>GET</td><td><code>/api/v1/forum?limit=30</code></td><td>Active public threads with community and reply counts.</td></tr>' +
+    "</tbody></table>" +
+    '<div class="api-note" style="margin-top:10px">Authenticate with <code>Authorization: Bearer &lt;key&gt;</code> or <code>X-API-Key</code>. Keys are stored only as SHA-256 hashes. Private, held, and restricted content is never exposed. <b>No keys are issued yet</b> — the endpoints answer health checks and return 401 without a valid key.</div>' +
+    '<pre class="code-block" style="margin-top:12px">curl -s "https://sakinah.clankerresearch.org/api/v1/feed?limit=3" \\\n  -H "Authorization: Bearer &lt;your-key&gt;"</pre></section>' +
+    '<section class="card" style="margin-top:12px"><div class="rail-title">' + ic("send") + 'Request access</div>' +
+    '<div id="api-form-slot"><div class="api-form"><div class="row"><input id="api-email" type="email" maxlength="254" placeholder="you@example.com" aria-label="Email"><select id="api-plan" aria-label="Plan"><option value="starter">Starter</option><option value="studio">Studio</option><option value="scale">Scale</option></select></div>' +
+    '<textarea id="api-use" rows="3" maxlength="600" placeholder="What would you build, and roughly what volume do you need?" aria-label="Use case"></textarea>' +
+    '<div class="row"><span class="tiny muted">We reply by email. No automated billing.</span><span class="spacer"></span><button class="btn primary" id="api-send">Request access</button></div></div></div>' +
+    '<div class="tiny muted" style="margin-top:10px">Need a data export or a research partnership instead? Mention it in the use case; requests are stored on the Pi and reviewed by the maintainer.</div></section></div>';
+  $("#api-send").onclick = () => guard(async () => {
+    const email = ($("#api-email")?.value || "").trim();
+    const plan = $("#api-plan")?.value || "starter";
+    const useCase = ($("#api-use")?.value || "").trim();
+    if (!email) { toast("Enter your email address.", true); return; }
+    const j = await api("apirequest", { email, plan, use_case: useCase });
+    $("#api-form-slot").innerHTML = '<div class="match-card"><span class="chip rec">request received</span><b>' +
+      (j.already ? "You are already on the list." : "You are on the early-access list.") +
+      '</b><div class="small muted">We review requests by hand and reply by email. No key has been issued automatically.</div></div>';
+    toast("API request received.");
+  });
 }
 
 // ================= events =================
@@ -1524,10 +1635,9 @@ async function renderSettings() {
     '<section class="card"><div class="rail-title">' + ic("moon") + "Attention guard</div>" +
     '<div class="set-row"><span class="lbl">Feed time</span><span id="att-status">' + attentionStatusText() + "</span></div>" +
     '<div class="tiny muted" style="line-height:1.55">The guard tracks only time spent in the feed, pauses in background tabs, and resets per browser session. After 60 minutes each next page is deliberately delayed and cards arrive one at a time.</div></section>' +
-    '<section class="card"><div class="rail-title">' + ic("sparkle") + "AI decider</div>" +
+    '<section class="card"><div class="rail-title">' + ic("sparkle") + "Draft review</div>" +
     '<div class="set-row"><span class="lbl">Proxy</span><span class="chip ' + (AI.on ? "rec" : "warn") + '">' + (AI.on ? "live" : AI.reachable ? "no key" : "offline") + "</span></div>" +
-    '<div class="set-row"><span class="lbl">Decider</span><span class="tiny">' + esc(AI.status?.decider_model || "nvidia/nemotron-3.5-lightning:free") + "</span></div>" +
-    '<div class="tiny muted" style="line-height:1.55">Draft review runs through the Raspberry Pi. The OpenRouter key never reaches this page. If the provider fails, content is held for a human — never auto-approved.</div></section>' +
+    '<div class="tiny muted" style="line-height:1.55">Draft review runs through the Raspberry Pi. The provider key never reaches this page. If the provider fails, content is held for a human — never auto-approved.</div></section>' +
     '<section class="card"><div class="rail-title">' + ic("shield") + "Moderation" + '</div><div class="tiny muted" style="line-height:1.6">Post decisions are graded by harm and benefit (N = H − 0.5·B). Held posts pause distribution; restricted posts stay out of recommendations; removed posts can be appealed from Your space. ' + (staff ? "As staff you also see the Moderation queue." : "Moderators are humans and their names are kept in the audit log.") + "</div>" +
     (staff ? '<div class="row" style="margin-top:9px"><button class="btn sm" data-go="moderation">Open moderation</button></div>' : "") + "</section>" +
     '<section class="card"><div class="set-row"><span class="lbl">Build</span><span class="tiny muted" id="ver-line" title="Sakinah build">' + VERSION + " · Pi</span></div>" +
@@ -1689,6 +1799,8 @@ document.addEventListener("click", e => {
     renderFeed();
     return;
   }
+  const thread = t.closest("[data-thread]");
+  if (thread) { openThread(thread.dataset.thread); return; }
   const comm = t.closest("[data-open-comm]");
   if (comm) { openCommunity(comm.dataset.openComm); return; }
   const conv = t.closest("[data-conv]");
