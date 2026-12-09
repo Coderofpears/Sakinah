@@ -4,7 +4,7 @@
 This is the deterministic detector layer from docs/ALGORITHM.md (Part A),
 ported 1:1 from the old Supabase edge function so verdicts stay identical.
 The AI reviewer (ai.py) runs on top of it; combine() merges the two verdicts
-under one rule: removal is only ever auto-applied by the daruri-level
+under one rule: removal is only ever auto-applied by the severe-harm
 deterministic path — an AI "remove" is downgraded to "hold" for a human.
 """
 
@@ -12,31 +12,33 @@ import re
 
 from db import jdump, new_id, now_iso
 
-# (id, weight, regex, maqasid, label, confidence)
+# (id, weight, regex, category, label, confidence)
+# The categories stay implicit in the data (safety, privacy, values, money,
+# clarity); nothing shown to a member carries religious terminology.
 DETECTORS = [
-    ("S6", 3, re.compile(r"\b(kill (him|her|them)|should (die|be (arrested|hurt))|bomb|self-harm|hurt (himself|herself))\b", re.I), "nafs", "Incitement to harm", 0.95),
-    ("S4", 3, re.compile(r"\b(\d{1,3}\s+\w+\s+(street|st|avenue|ave|road|rd)|his (house|home) address|live(s)? at|phone[:\s]?\d|wa\.me/)\b", re.I), "ird", "Private-life exposure", 0.90),
-    ("S1", 2, re.compile(r"\b(even his|his (laziness|greed|stubbornness|smell|hair|clothes|kids|wife)|her (laziness|greed|smell|kids|husband)|everyone knows about|can you believe what|did you hear about)\b", re.I), "ird", "Backbiting (ghibah)", 0.85),
-    ("S2", 2, re.compile(r"\b(told me about you|they all (say|think)|between us|don't tell (him|her)|he said that about)\b", re.I), "ird+deen", "Tale-carrying (namimah)", 0.80),
-    ("S5", 2, re.compile(r"\b(allah says you must|it is (haram|halal) to|the ruling is|i declare|fatwa:|god's (punishment|wrath) on)\b", re.I), "deen", "Ruling presented as fatwa", 0.80),
-    ("S7", 2, re.compile(r"\b(send (me|your) (money|crypto)|gift card|crypto (doubling|guaranteed)|urgent (transfer|wire)|bank account of)\b", re.I), "mal", "Fraud / scam pattern", 0.85),
-    ("S3", 1, re.compile(r"\b(before (it|this) (gets )?deleted|must share|shocking|100% guaranteed|send to \d+|before they remove)\b", re.I), "aql", "Unverified claim spread", 0.70),
+    ("S6", 3, re.compile(r"\b(kill (him|her|them)|should (die|be (arrested|hurt))|bomb|self-harm|hurt (himself|herself))\b", re.I), "safety", "Incitement to harm", 0.95),
+    ("S4", 3, re.compile(r"\b(\d{1,3}\s+\w+\s+(street|st|avenue|ave|road|rd)|his (house|home) address|live(s)? at|phone[:\s]?\d|wa\.me/)\b", re.I), "privacy", "Private-life exposure", 0.90),
+    ("S1", 2, re.compile(r"\b(even his|his (laziness|greed|stubbornness|smell|hair|clothes|kids|wife)|her (laziness|greed|smell|kids|husband)|everyone knows about|can you believe what|did you hear about)\b", re.I), "privacy", "Personal attacks", 0.85),
+    ("S2", 2, re.compile(r"\b(told me about you|they all (say|think)|between us|don't tell (him|her)|he said that about)\b", re.I), "privacy", "Tale-bearing", 0.80),
+    ("S5", 2, re.compile(r"\b(allah says you must|it is (haram|halal) to|the ruling is|i declare|fatwa:|god's (punishment|wrath) on)\b", re.I), "values", "Unverifiable authority claim", 0.80),
+    ("S7", 2, re.compile(r"\b(send (me|your) (money|crypto)|gift card|crypto (doubling|guaranteed)|urgent (transfer|wire)|bank account of)\b", re.I), "money", "Fraud / scam pattern", 0.85),
+    ("S3", 1, re.compile(r"\b(before (it|this) (gets )?deleted|must share|shocking|100% guaranteed|send to \d+|before they remove)\b", re.I), "clarity", "Unverified claim spread", 0.70),
 ]
 
-# (id, value, regex, maqasid, label, confidence)
+# (id, value, regex, category, label, confidence)
 BENEFITS = [
-    ("B1", 0.8, re.compile(r"\b(surah \d|quran \d|hadith|bukhari|muslim \d|abdu\.?|source:|ref\.|tafsir)\b", re.I), "deen+aql", "Sourced knowledge", 0.80),
-    ("B2", 0.4, re.compile(r"\b(respectfully|to clarify|correct me if|with all due respect|please consider|assume good)\b", re.I), "ird", "Refined speech", 0.50),
-    ("B3", 0.6, re.compile(r"\b(learned today|lesson|study circle|here's what|i asked|explainer|tutorial|how to)\b", re.I), "aql", "Educational value", 0.60),
-    ("B4", 0.5, re.compile(r"\b(sorry|i was wrong|apolog|let's assume good|misunderstanding|make amends)\b", re.I), "ird", "Repair / de-escalation", 0.70),
+    ("B1", 0.8, re.compile(r"\b(surah \d|quran \d|hadith|bukhari|muslim \d|abdu\.?|source:|ref\.|tafsir)\b", re.I), "values", "Sourced knowledge", 0.80),
+    ("B2", 0.4, re.compile(r"\b(respectfully|to clarify|correct me if|with all due respect|please consider|assume good)\b", re.I), "privacy", "Refined speech", 0.50),
+    ("B3", 0.6, re.compile(r"\b(learned today|lesson|study circle|here's what|i asked|explainer|tutorial|how to)\b", re.I), "clarity", "Educational value", 0.60),
+    ("B4", 0.5, re.compile(r"\b(sorry|i was wrong|apolog|let's assume good|misunderstanding|make amends)\b", re.I), "privacy", "Repair / de-escalation", 0.70),
 ]
 
 DECISIONS = ("allow", "restrict", "hold", "remove")
 _STATE = {
     "allow": ("active", ""),
-    "restrict": ("restricted", "Removed from recommendation feeds. Still visible to its audience. You can appeal."),
-    "hold": ("held", "Held for review (tabayyun: low confidence or ruling-style content). Distribution paused."),
-    "remove": ("removed", "Removed (severe harm signal). You can appeal — a human decides."),
+    "restrict": ("restricted", "Kept out of recommendation feeds. Still visible to the people who follow it. You can appeal."),
+    "hold": ("held", "Held for review: the detector was not confident enough to act on its own. A person will look at it."),
+    "remove": ("removed", "Removed: the harm signal was severe and repeated. You can appeal — a human decides."),
 }
 _SEVERITY = {"allow": 0, "restrict": 1, "hold": 2, "remove": 3}
 
@@ -45,22 +47,22 @@ def scan_post(text):
     """Deterministic harm/benefit scan. Returns the same shape as the old
     edge function: signals, benefits, H, B, N, conf, decision."""
     signals = []
-    for sid, w, rx, maqasid, label, conf in DETECTORS:
+    for sid, w, rx, category, label, conf in DETECTORS:
         if rx.search(text):
-            signals.append({"id": sid, "w": w, "s": conf, "maqasid": maqasid, "label": label})
+            signals.append({"id": sid, "w": w, "s": conf, "category": category, "label": label})
     benefits = []
-    for bid, v, rx, maqasid, label, conf in BENEFITS:
+    for bid, v, rx, category, label, conf in BENEFITS:
         if rx.search(text):
-            benefits.append({"id": bid, "v": v, "s": conf, "maqasid": maqasid, "label": label})
+            benefits.append({"id": bid, "v": v, "s": conf, "category": category, "label": label})
     H = min(6.0, sum(s["w"] * s["s"] for s in signals))
     B = min(3.0, sum(b["v"] * b["s"] for b in benefits))
     N = round(H - 0.5 * B, 2)
     conf = max((s["s"] for s in signals), default=0)
     has_daruri = any(s["w"] >= 3 for s in signals)
     if conf > 0 and conf < 0.6:
-        decision = "hold"            # tabayyun: never auto-act on uncertainty
+        decision = "hold"            # verify first: never auto-act on uncertainty
     elif any(s["id"] == "S5" for s in signals):
-        decision = "hold"            # fatwa-style always routes to humans
+        decision = "hold"            # authority claims always route to humans
     elif N < 1.0:
         decision = "allow"
     elif N < 2.5:
@@ -120,7 +122,7 @@ def record_case(con, post_id, scan, decision, status, note, reporter_id=None,
             sig = None
             for d in DETECTORS:
                 if d[0] == sid:
-                    sig = {"id": sid, "w": d[1], "s": d[5], "maqasid": d[3],
+                    sig = {"id": sid, "w": d[1], "s": d[5], "category": d[3],
                            "label": d[4]}
         if sig and sid not in seen:
             signals.append(sig)

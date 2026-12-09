@@ -227,6 +227,32 @@ CREATE TABLE IF NOT EXISTS bot_log (
   post_id   TEXT NOT NULL,
   posted_at TEXT NOT NULL
 );
+
+/* Shorts: short-form vertical content, kept in its own table so the feed
+   queries never have to filter a second content type out. Members author
+   these; the viewer pages them two dozen at a time and then stops. */
+CREATE TABLE IF NOT EXISTS shorts (
+  id               TEXT PRIMARY KEY,
+  author_id        TEXT NOT NULL REFERENCES profiles(id),
+  text             TEXT NOT NULL,
+  palette          INTEGER NOT NULL DEFAULT 0,
+  audience         TEXT NOT NULL DEFAULT 'public',
+  moderation_state TEXT NOT NULL DEFAULT 'active',
+  moderation_note  TEXT NOT NULL DEFAULT '',
+  views            INTEGER NOT NULL DEFAULT 0,
+  created_at       TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_shorts_created ON shorts(created_at DESC);
+CREATE INDEX IF NOT EXISTS ix_shorts_state_created ON shorts(moderation_state, created_at DESC);
+CREATE INDEX IF NOT EXISTS ix_shorts_author ON shorts(author_id);
+CREATE TABLE IF NOT EXISTS short_likes (
+  short_id   TEXT NOT NULL,
+  user_id    TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (short_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS ix_short_likes_user ON short_likes(user_id);
+CREATE INDEX IF NOT EXISTS ix_short_likes_short ON short_likes(short_id);
 """
 
 

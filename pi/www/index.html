@@ -153,8 +153,6 @@ button.rail-profile:hover{background:var(--soft-2)}
 .composer-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
 .composer-row select{width:auto;min-height:40px;padding:7px 10px;font-size:13.5px;border-radius:10px;max-width:46vw}
 .composer-note{margin-top:8px;line-height:1.45}
-#ai-draft:empty{display:none}
-#ai-draft .card{border-style:dashed;padding:10px 12px;box-shadow:none;margin-top:9px}
 .guest-banner{background:linear-gradient(140deg,var(--soft),#fff 68%);border-color:#cfe9da}
 .guest-banner .guest-mark{width:46px;height:46px;flex:none;display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid var(--line);border-radius:13px}
 .guest-banner .logo{width:36px;height:36px}
@@ -376,6 +374,51 @@ button.rail-profile:hover{background:var(--soft-2)}
   .api-form .row select{flex-basis:100%}
   .msgs{max-height:none}
 }
+/* ================= shorts viewer ================= */
+.shorts-wrap{position:fixed;inset:0;z-index:70;background:#0c1512;display:flex;flex-direction:column}
+.shorts-top{display:flex;align-items:center;gap:10px;padding:12px 14px;color:#e7f2ec}
+.shorts-top .icon-btn{color:#e7f2ec}
+.shorts-title{font-family:var(--serif);font-size:17px;letter-spacing:-.2px}
+.shorts-stage{flex:1;position:relative;overflow:hidden;touch-action:pan-y}
+.short-card{position:absolute;inset:0;display:flex;flex-direction:column;padding:16px 20px calc(24px + var(--safe-b));color:#fff;animation:short-in .3s ease}
+@keyframes short-in{from{opacity:.15;transform:translateY(26px)}to{opacity:1;transform:none}}
+.short-body{flex:1;display:flex;align-items:center;justify-content:flex-start}
+.short-text{font-family:var(--serif);font-size:clamp(24px,5.4vw,36px);line-height:1.32;letter-spacing:-.4px;max-width:680px;text-shadow:0 1px 14px rgba(0,0,0,.28)}
+.short-foot{display:flex;align-items:center;gap:10px;margin-top:14px}
+.short-foot .avatar{box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+.short-like{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:999px;padding:8px 14px;font-size:13.5px;cursor:pointer}
+.short-like .ic{width:17px;height:17px}
+.short-like.on{background:rgba(255,255,255,.92);color:#9d174d}
+.short-hint{margin-top:10px;opacity:.72;text-align:center}
+.shorts-end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#e7f2ec;text-align:center;padding:24px}
+.shorts-end b{font-family:var(--serif);font-size:24px;letter-spacing:-.3px}
+.shorts-end .tiny{max-width:340px;line-height:1.55;opacity:.85}
+.spal-0{background:linear-gradient(165deg,#0f766e,#083344)}
+.spal-1{background:linear-gradient(165deg,#b45309,#451a03)}
+.spal-2{background:linear-gradient(165deg,#7c3aed,#2e1065)}
+.spal-3{background:linear-gradient(165deg,#1d4ed8,#172554)}
+.spal-4{background:linear-gradient(165deg,#15803d,#052e16)}
+.spal-5{background:linear-gradient(165deg,#c2410c,#431407)}
+.spal-6{background:linear-gradient(165deg,#be123c,#4c0519)}
+.spal-7{background:linear-gradient(165deg,#a16207,#422006)}
+.spal-8{background:linear-gradient(165deg,#0e7490,#0c4a6e)}
+.spal-9{background:linear-gradient(165deg,#4d7c0f,#1a2e05)}
+.spal-10{background:linear-gradient(165deg,#6d28d9,#3b0764)}
+.spal-11{background:linear-gradient(165deg,#92400e,#451a03)}
+.spal-12{background:linear-gradient(165deg,#1e40af,#1e3a8a)}
+.spal-13{background:linear-gradient(165deg,#115e59,#134e4a)}
+.spal-14{background:linear-gradient(165deg,#9f1239,#881337)}
+.spal-15{background:linear-gradient(165deg,#854d0e,#713f12)}
+.spal-16{background:linear-gradient(165deg,#166534,#14532d)}
+.spal-17{background:linear-gradient(165deg,#7e22ce,#581c87)}
+.spal-18{background:linear-gradient(165deg,#0369a1,#075985)}
+.spal-19{background:linear-gradient(165deg,#3f6212,#365314)}
+.spal-20{background:linear-gradient(165deg,#525252,#262626)}
+.spal-21{background:linear-gradient(165deg,#9a3412,#7c2d12)}
+.spal-22{background:linear-gradient(165deg,#155e75,#164e63)}
+.spal-23{background:linear-gradient(165deg,#86198f,#701a75)}
+.spal-24{background:linear-gradient(165deg,#475569,#334155)}
+.spal-25{background:linear-gradient(165deg,#065f46,#064e3b)}
 </style>
 </head>
 <body>
@@ -414,6 +457,7 @@ button.rail-profile:hover{background:var(--soft-2)}
 <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 4 5.6 4 9s-1.5 6.5-4 9c-2.5-2.5-4-5.6-4-9s1.5-6.5 4-9Z"/></symbol>
 <symbol id="i-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></symbol>
 <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="i-shorts" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 9.5l4.2 2.5-4.2 2.5Z"/></symbol>
 </defs>
 </svg>
 <div id="app" style="display:none">
@@ -464,7 +508,7 @@ button.rail-profile:hover{background:var(--soft-2)}
 <script>
 "use strict";
 // ================= config, state, helpers =================
-const VERSION = "Sakinah v3.1.0";
+const VERSION = "Sakinah v3.2.0";
 const AI = { on: false, reachable: false, status: null };
 const ATT_KEY = "sakinah_feed_seconds";
 const ATT = { seconds: Math.max(0, Number(sessionStorage.getItem(ATT_KEY) || 0) || 0) };
@@ -561,19 +605,6 @@ async function aiCheck() {
     }
   } catch { /* static host without the Pi proxy: degrade quietly */ }
 }
-async function aiPost(path, params) {
-  if (!S.token) throw new Error("Log in for live AI review.");
-  const call = () => fetch(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: "Bearer " + S.token },
-    body: JSON.stringify(params)
-  });
-  let r = await call();
-  if (r.status === 401 && await refreshToken()) r = await call();
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
-  return j;
-}
 
 // ================= auth =================
 async function doLogin(email, password) {
@@ -615,7 +646,6 @@ function clearSession() {
     localStorage.removeItem("sakinah_user");
   } catch { /* ignore */ }
 }
-async function refreshToken() { return false; } // Pi sessions are long-lived; no refresh flow
 async function loadMe() {
   const j = await api("me");
   if (!j.profile) throw new Error("Profile not found");
@@ -699,7 +729,7 @@ function attentionCardHtml() {
   const mins = Math.floor(ATT.seconds / 60);
   return '<div class="card attention" id="attention-card"><div class="att-head">' + ic("moon") +
     '<div><b>Attention guard · ' + mins + ' minutes in the feed</b>' +
-    '<p>You asked for endless scroll, so Sakinah keeps it honest: after 60 minutes every load is deliberately slowed and new posts arrive one at a time. Stretch, drink water, or pray two rakʿah. The feed will wait.</p></div></div></div>';
+    '<p>You asked for endless scroll, so Sakinah keeps it honest: after 60 minutes every load is deliberately slowed and new posts arrive one at a time. Stretch, drink water, or step away for a bit. The feed will wait.</p></div></div></div>';
 }
 function updateAttentionSlot() {
   if (S.view !== "feed" || $("#app").style.display === "none") return;
@@ -738,8 +768,8 @@ function renderChrome() {
   const name = S.profile?.display_name || S.user?.email || "Guest";
   const color = S.profile?.avatar_color || "#14532d";
   const topNav = member
-    ? [["feed", "Feed", "home"], ["communities", "Communities", "users"], ["forum", "Forum", "chat"], ["events", "Events", "calendar"], ["messages", "Messages", "chat"]]
-    : [["feed", "Feed", "home"], ["communities", "Communities", "users"], ["forum", "Forum", "chat"], ["events", "Events", "calendar"]];
+    ? [["feed", "Feed", "home"], ["shorts", "Shorts", "shorts"], ["communities", "Communities", "users"], ["forum", "Forum", "chat"], ["events", "Events", "calendar"], ["messages", "Messages", "chat"]]
+    : [["feed", "Feed", "home"], ["shorts", "Shorts", "shorts"], ["communities", "Communities", "users"], ["forum", "Forum", "chat"], ["events", "Events", "calendar"]];
   $("#tb-center").innerHTML = topNav.map(([k, l, i]) =>
     '<button class="tnav ' + (S.view === k ? "on" : "") + '" data-go="' + k + '" aria-label="' + l + '" title="' + l + '">' + ic(i) + "<span>" + l + "</span></button>").join("");
   $("#tb-actions").innerHTML = member
@@ -763,7 +793,7 @@ function renderChrome() {
   } else {
     left += '<div class="rail-profile"><span class="avatar" style="background:#2f8f6d">S</span><div style="min-width:0"><b>Guest reader</b><div class="tiny muted">Public feed · no account</div></div></div>';
   }
-  left += '<div class="rail-menu">' + railLink("feed", "Feed", "home") + railLink("communities", "Communities", "users") + railLink("forum", "Forum", "chat") + railLink("events", "Events", "calendar");
+  left += '<div class="rail-menu">' + railLink("feed", "Feed", "home") + railLink("shorts", "Shorts", "shorts") + railLink("communities", "Communities", "users") + railLink("forum", "Forum", "chat") + railLink("events", "Events", "calendar");
   if (member) left += railLink("messages", "Messages", "chat") + railLink("portal", "Your space", "moon");
   left += '</div><div class="rail-sep"></div><div class="rail-menu">';
   if (member) left += railLink("settings", "Settings", "gear");
@@ -780,8 +810,8 @@ function renderChrome() {
   }
 
   const bnavItems = member
-    ? [["feed", "Feed", "home"], ["communities", "Community", "users"], ["forum", "Forum", "chat"], ["messages", "Messages", "chat"], ["portal", "Your space", "moon"]]
-    : [["feed", "Feed", "home"], ["communities", "Community", "users"], ["forum", "Forum", "chat"], ["events", "Events", "calendar"]];
+    ? [["feed", "Feed", "home"], ["shorts", "Shorts", "shorts"], ["communities", "Community", "users"], ["forum", "Forum", "chat"], ["messages", "Messages", "chat"], ["portal", "Your space", "moon"]]
+    : [["feed", "Feed", "home"], ["shorts", "Shorts", "shorts"], ["communities", "Community", "users"], ["forum", "Forum", "chat"], ["events", "Events", "calendar"]];
   let bn = bnavItems.map(([k, l, i]) =>
     '<button class="bnav-btn ' + (S.view === k ? "on" : "") + '" data-go="' + k + '">' + ic(i) + "<span>" + l + "</span>" +
     (k === "messages" ? '<span class="dot" id="nav-msg-dot" style="display:none"></span>' : "") + "</button>").join("");
@@ -796,6 +826,7 @@ const MEMBER_ONLY = new Set(["messages", "conversation", "portal", "settings", "
 function renderView() {
   switch (S.view) {
     case "feed": return renderFeed();
+    case "shorts": return renderShorts();
     case "communities": return renderCommunities();
     case "community": return renderCommunity(S.commId);
     case "forum": return renderForum();
@@ -917,8 +948,8 @@ function renderFeed() {
   const name = S.profile?.display_name || "";
   const first = (name || "friend").split(" ")[0];
   const composer = member
-    ? '<section class="card composer"><div class="row"><div class="avatar" style="background:' + esc(S.profile?.avatar_color || "#14532d") + '">' + esc(initials(name)) + '</div><div style="min-width:0"><b id="greet">Assalamu alaikum, ' + esc(first) + '</b><div class="tiny muted">Share something beneficial. Posts are reviewed before publishing.</div></div></div>' +
-      '<textarea id="c-text" rows="3" maxlength="4000" placeholder="Share a sourced reminder, a lesson, a gentle observation…" aria-label="Write a post"></textarea><div id="ai-draft"></div>' +
+    ? '<section class="card composer"><div class="row"><div class="avatar" style="background:' + esc(S.profile?.avatar_color || "#14532d") + '">' + esc(initials(name)) + '</div><div style="min-width:0"><b id="greet">Welcome back, ' + esc(first) + '</b><div class="tiny muted">Share something useful. Posts are reviewed before publishing.</div></div></div>' +
+      '<textarea id="c-text" rows="3" maxlength="4000" placeholder="Share a lesson, an observation, something useful…" aria-label="Write a post"></textarea>' +
       '<div class="composer-row"><select id="c-aud" aria-label="Audience"><option value="public">🌍 Public</option><option value="connections">🤝 Connections</option><option value="onlyme">🔒 Only me</option></select>' +
       '<select id="c-comm" aria-label="Community"><option value="">No community</option></select><span class="spacer"></span><button class="btn primary" id="c-pub">Publish</button></div>' +
       '<div class="tiny muted composer-note">Audience is consent: public, connections, or only you. No boosted reach.</div></section>'
@@ -929,13 +960,6 @@ function renderFeed() {
     '<div class="tiny muted mode-desc">' + esc(MODE_DESC[S.feedMode] || "") + "</div>" +
     '<div id="feed-list" class="feed-list">' + skeletonHtml(2) + '<div id="feed-sentinel" class="feed-sentinel"></div></div></div>';
   if (member) {
-    let aiTimer = null;
-    const ta = $("#c-text");
-    ta.oninput = () => {
-      clearTimeout(aiTimer);
-      if (!AI.on) return;
-      aiTimer = setTimeout(() => guard(aiDraft), 1300);
-    };
     $("#c-pub").onclick = () => guard(publishPost);
   }
   renderEventStrip();
@@ -1096,24 +1120,6 @@ function renderComments(slot, comments, postId, article) {
   btn.onclick = () => guard(send);
   input.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); guard(send); } };
 }
-async function aiDraft() {
-  const box = $("#ai-draft"), ta = $("#c-text");
-  if (!box || !ta) return;
-  const text = ta.value.trim();
-  if (text.length < 15) { box.innerHTML = ""; return; }
-  box.innerHTML = '<div class="card"><span class="tiny muted"><span class="spinner"></span> Reviewing your draft…</span></div>';
-  try {
-    const r = await aiPost("/ai/decide", { text });
-    const still = $("#c-text");
-    if (!still || still.value.trim() !== text) return;
-    const chip = r.decision === "allow" ? "rec" : r.decision === "remove" ? "bad" : "warn";
-    box.innerHTML = '<div class="card"><div class="row" style="flex-wrap:wrap"><span class="chip ' + chip + '">draft: ' + esc(r.decision) + "</span>" +
-      (r.signals && r.signals.length ? '<span class="chip">' + esc(r.signals.join(", ")) + "</span>" : "") +
-      (r.net != null ? '<span class="chip">N=' + esc(r.net) + "</span>" : "") + "</div>" +
-      '<div class="tiny muted" style="margin-top:6px">' + esc(r.rationale || "") + (r.degraded ? " (AI degraded — human review)" : "") + "</div>" +
-      '<div class="tiny muted" style="margin-top:4px">Draft only. The published post is re-checked; you can always appeal.</div></div>';
-  } catch { box.innerHTML = ""; }
-}
 async function publishPost() {
   if (!requireMember("Log in to publish.")) return;
   const ta = $("#c-text"); if (!ta) return;
@@ -1123,7 +1129,7 @@ async function publishPost() {
   try {
     const j = await api("post", { text, audience: $("#c-aud").value, community_id: $("#c-comm").value || null });
     const d = j.decision;
-    toast(d === "allow" ? "Published." : d === "restrict" ? "Published — kept out of recommendation feeds (appealable)." : d === "hold" ? "Held for human review (tabayyun) — distribution paused." : "Removed — severe harm signal. Appeal from Your space.", d !== "allow");
+    toast(d === "allow" ? "Published." : d === "restrict" ? "Published — kept out of recommendation feeds (appealable)." : d === "hold" ? "Held for human review — distribution paused." : "Removed — severe harm signal. Appeal from Your space.", d !== "allow");
     if (d === "allow" || d === "restrict") S.feedMode = "latest";
     renderFeed();
   } catch (e) { toast(e.message, true); if (btn) btn.disabled = false; }
@@ -1136,6 +1142,180 @@ async function loadCommOptions() {
   sel.innerHTML = '<option value="">No community</option>' + cs.map(c => '<option value="' + c.id + '">' + esc(((c.icon || "") + " " + c.name).trim()) + "</option>").join("");
   sel.value = cur;
 }
+// ================= shorts =================
+// Full-screen vertical viewer. Members author the shorts; the viewer pages
+// them two dozen at a time and then stops with a clear end state. Bots never
+// appear here (the server rejects bot authorship outright).
+const SPAL_COUNT = 26;
+
+function renderShorts() {
+  const box = $("#main");
+  if (!box) return;
+  S.shorts = {
+    list: [], offset: 0, hasMore: true, loading: false, index: 0,
+    ended: false, viewed: (S.shorts && S.shorts.viewed) || new Set(),
+  };
+  box.innerHTML = '<div class="shorts-wrap" id="shorts-wrap">' +
+    '<div class="shorts-top"><button class="icon-btn" id="sw-close" aria-label="Close shorts">' + ic("close") + '</button>' +
+    '<b class="shorts-title">Shorts</b><span class="spacer"></span>' +
+    (S.user
+      ? '<button class="btn ghost sm" id="sw-new">' + ic("plus") + " New short</button>"
+      : '<button class="btn ghost sm" data-open-auth="login">Log in to post a short</button>') + "</div>" +
+    '<div class="shorts-stage" id="sw-stage"><div class="feed-loader" style="color:#e7f2ec"><span class="spinner"></span> Loading shorts…</div></div></div>';
+  const nw = $("#sw-new"); if (nw) nw.onclick = composeShort;
+  $("#sw-close").onclick = () => go("feed");
+  const stage = $("#sw-stage");
+  stage.addEventListener("click", e => {
+    const like = e.target.closest("[data-sl]");
+    if (like) { toggleShortLike(like); return; }
+    if (e.target.closest("[data-sw-back]")) go("feed");
+  });
+  let wheelBusy = false;
+  stage.addEventListener("wheel", e => {
+    if (wheelBusy) return;
+    if (e.deltaY > 24) { wheelBusy = true; shortsStep(1); setTimeout(() => { wheelBusy = false; }, 380); }
+    else if (e.deltaY < -24) { wheelBusy = true; shortsStep(-1); setTimeout(() => { wheelBusy = false; }, 380); }
+  }, { passive: true });
+  let touchY = null;
+  stage.addEventListener("touchstart", e => { touchY = e.touches[0].clientY; }, { passive: true });
+  stage.addEventListener("touchend", e => {
+    if (touchY == null) return;
+    const dy = touchY - e.changedTouches[0].clientY;
+    touchY = null;
+    if (dy > 48) shortsStep(1);
+    else if (dy < -48) shortsStep(-1);
+  }, { passive: true });
+  loadShortsPage(true);
+}
+
+window.addEventListener("keydown", e => {
+  if (S.view !== "shorts" || !$("#shorts-wrap")) return;
+  if (e.key === "ArrowDown" || e.key === "PageDown") { e.preventDefault(); shortsStep(1); }
+  else if (e.key === "ArrowUp" || e.key === "PageUp") { e.preventDefault(); shortsStep(-1); }
+  else if (e.key === "Escape") go("feed");
+});
+
+async function loadShortsPage(reset = false) {
+  const st = S.shorts;
+  if (!st || st.loading) return;
+  st.loading = true;
+  const stage = $("#sw-stage");
+  try {
+    const j = await api("shorts", { offset: st.offset, limit: 20 });
+    const list = j.shorts || [];
+    st.hasMore = !!j.has_more;
+    if (reset) { st.list = list; st.index = 0; } else { st.list = st.list.concat(list); }
+    st.offset = j.next_offset;
+    st.ended = false;
+    if (!st.list.length && reset) {
+      if (stage) stage.innerHTML = '<div class="shorts-end"><b>No shorts yet</b><div class="tiny">Members haven\'t posted any shorts so far. ' + (S.user ? "Be the first one." : "Log in to post one when you are ready.") + "</div><button class=\"btn ghost\" data-sw-back>Back to feed</button></div>";
+      return;
+    }
+    renderShortsStage();
+  } catch (e) {
+    if (stage) stage.innerHTML = '<div class="shorts-end"><b>Shorts unavailable</b><div class="tiny">' + esc(e.message) + "</div><button class=\"btn ghost\" data-sw-back>Back to feed</button></div>";
+  } finally {
+    st.loading = false;
+  }
+}
+
+function shortCardHtml(s) {
+  const a = s.author || {};
+  const liked = !!s.liked_by_me;
+  return '<div class="short-card spal-' + (Number(s.palette) || 0) % SPAL_COUNT + '" data-short="' + esc(s.id) + '">' +
+    '<div class="short-body"><div class="short-text">' + esc(s.text) + "</div></div>" +
+    '<div class="short-foot"><span class="avatar sm" style="background:' + esc(a.avatar_color || "#14532d") + '">' + esc(initials(a.display_name)) + '</span>' +
+    '<div style="min-width:0"><b class="small" style="display:block;line-height:1.3">' + esc(a.display_name || "Member") + "</b>" +
+    '<div class="tiny" style="opacity:.8">@' + esc(a.username || "") + " · " + esc(relTime(s.created_at)) + "</div></div>" +
+    '<span class="spacer"></span>' +
+    '<button class="short-like ' + (liked ? "on" : "") + '" data-sl="' + esc(s.id) + '" aria-pressed="' + (liked ? "true" : "false") + '" aria-label="Like">' + ic("heart") + "<span>" + Number(s.likes || 0) + "</span></button></div>" +
+    '<div class="short-hint tiny">Swipe up for the next short</div></div>';
+}
+
+function renderShortsStage() {
+  const st = S.shorts;
+  const stage = $("#sw-stage");
+  if (!st || !stage) return;
+  const s = st.list[st.index];
+  if (!s) { showShortsEnd(); return; }
+  stage.innerHTML = shortCardHtml(s);
+  fireShortView(s);
+}
+
+function showShortsEnd() {
+  const st = S.shorts;
+  const stage = $("#sw-stage");
+  if (!st || !stage) return;
+  st.ended = true;
+  stage.innerHTML = '<div class="shorts-end"><b>No more shorts</b><div class="tiny">You have reached the end for now. New shorts appear as members post them.</div><button class="btn ghost" data-sw-back>Back to feed</button></div>';
+}
+
+async function shortsStep(dir) {
+  const st = S.shorts;
+  if (!st || st.loading) return;
+  if (dir < 0) {
+    if (st.index <= 0) return;
+    st.index -= 1;
+    st.ended = false;
+    renderShortsStage();
+    return;
+  }
+  if (st.index < st.list.length - 1) {
+    st.index += 1;
+    renderShortsStage();
+    return;
+  }
+  if (st.ended) return;
+  if (st.hasMore) {
+    const before = st.list.length;
+    await loadShortsPage();
+    if (st.list.length > before) { st.index += 1; renderShortsStage(); }
+    else if (!st.hasMore) showShortsEnd();
+    return;
+  }
+  showShortsEnd();
+}
+
+function fireShortView(s) {
+  const st = S.shorts;
+  if (!st || !S.user || st.viewed.has(s.id)) return;
+  st.viewed.add(s.id);
+  api("short-view", { short_id: s.id }).catch(() => { /* view counts are best-effort */ });
+}
+
+async function toggleShortLike(btn) {
+  if (!requireMember("Log in to like shorts.")) return;
+  const id = btn.dataset.sl;
+  btn.disabled = true;
+  try {
+    const j = await api("short-like", { short_id: id });
+    const on = !!j.liked;
+    btn.classList.toggle("on", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    const span = btn.querySelector("span");
+    if (span) span.textContent = String(Math.max(0, Number(span.textContent) + (on ? 1 : -1)));
+  } catch (e) { toast(e.message, true); }
+  btn.disabled = false;
+}
+
+function composeShort() {
+  if (!requireMember("Log in to post a short.")) return;
+  promptModal({
+    title: "New short",
+    note: "Shorts are short: one idea, up to 300 characters. Members only — automated accounts cannot post shorts.",
+    placeholder: "One idea, one line…",
+    confirm: "Post short",
+    onConfirm: async text => {
+      const j = await api("short-post", {
+        text, palette: Math.floor(Math.random() * SPAL_COUNT),
+      });
+      const d = j.decision;
+      toast(d === "allow" ? "Short posted." : d === "hold" ? "Held for human review — distribution paused." : d === "restricted" ? "Posted — kept out of recommendation feeds (appealable)." : "Removed — severe harm signal. Appeal from Your space.", d !== "allow");
+      renderShorts();
+    },
+  });
+}
+
 // ================= communities =================
 async function renderCommunities() {
   const box = $("#main");
@@ -1437,7 +1617,7 @@ async function loadConversationMessages(id) {
     }
     const list = $("#msg-list");
     if (!list) return;
-    if (!msgs.length) { list.innerHTML = '<div class="empty-state">No messages yet. Say salam.</div>'; return; }
+    if (!msgs.length) { list.innerHTML = '<div class="empty-state">No messages yet. Open a public post and choose Message to start one.</div>'; return; }
     list.innerHTML = msgs.map(m => {
       const me = m.sender_id === S.user?.id;
       return '<div class="bubble ' + (me ? "me" : "you") + '">' + esc(m.text) + '<div class="bt">' + esc(fmtTime(m.created_at)) + "</div></div>";
@@ -1573,7 +1753,7 @@ async function loadPortalCases() {
 async function renderModeration() {
   const box = $("#main");
   if (!box) return;
-  box.innerHTML = '<div class="view"><div class="view-head"><div><h1>Moderation</h1><div class="sub">Tazkirah first. Every decision is written down and appealable.</div></div></div>' +
+  box.innerHTML = '<div class="view"><div class="view-head"><div><h1>Moderation</h1><div class="sub">Every decision is written down and appealable.</div></div></div>' +
     '<div class="feed-tabs" role="tablist"><button class="on" data-modtab="queue">Queue</button><button data-modtab="appeals">Appeals</button></div><div id="mod-body">' + skeletonHtml(2) + "</div></div>";
   document.querySelectorAll("[data-modtab]").forEach(b => b.onclick = () => {
     document.querySelectorAll("[data-modtab]").forEach(x => x.classList.toggle("on", x === b));
@@ -1602,7 +1782,7 @@ async function modTab(tab) {
           '<div class="text">' + esc(c.posts?.text || "") + "</div>" +
           '<div class="tiny muted">By ' + esc(c.posts?.profiles?.display_name || "unknown") + (sig ? " · signals: " + esc(sig) : "") + "</div>" +
           (c.status === "queued" || c.status === "appealed" ? '<div class="case-actions"><button class="btn sm primary" data-case-decide="' + c.id + '" data-outcome="educate">Educate & keep</button><button class="btn sm" data-case-decide="' + c.id + '" data-outcome="uphold">Uphold action</button><button class="btn sm" data-case-decide="' + c.id + '" data-outcome="dismiss">Dismiss</button></div>' : "") + "</article>";
-      }).join("") : '<div class="card empty-state">Queue is clear. Alhamdulillah.</div>';
+      }).join("") : '<div class="card empty-state">Queue is clear.</div>';
     }
   } catch (e) {
     body.innerHTML = '<div class="card empty-state">' + esc(e.message) + "</div>";
@@ -1635,9 +1815,6 @@ async function renderSettings() {
     '<section class="card"><div class="rail-title">' + ic("moon") + "Attention guard</div>" +
     '<div class="set-row"><span class="lbl">Feed time</span><span id="att-status">' + attentionStatusText() + "</span></div>" +
     '<div class="tiny muted" style="line-height:1.55">The guard tracks only time spent in the feed, pauses in background tabs, and resets per browser session. After 60 minutes each next page is deliberately delayed and cards arrive one at a time.</div></section>' +
-    '<section class="card"><div class="rail-title">' + ic("sparkle") + "Draft review</div>" +
-    '<div class="set-row"><span class="lbl">Proxy</span><span class="chip ' + (AI.on ? "rec" : "warn") + '">' + (AI.on ? "live" : AI.reachable ? "no key" : "offline") + "</span></div>" +
-    '<div class="tiny muted" style="line-height:1.55">Draft review runs through the Raspberry Pi. The provider key never reaches this page. If the provider fails, content is held for a human — never auto-approved.</div></section>' +
     '<section class="card"><div class="rail-title">' + ic("shield") + "Moderation" + '</div><div class="tiny muted" style="line-height:1.6">Post decisions are graded by harm and benefit (N = H − 0.5·B). Held posts pause distribution; restricted posts stay out of recommendations; removed posts can be appealed from Your space. ' + (staff ? "As staff you also see the Moderation queue." : "Moderators are humans and their names are kept in the audit log.") + "</div>" +
     (staff ? '<div class="row" style="margin-top:9px"><button class="btn sm" data-go="moderation">Open moderation</button></div>' : "") + "</section>" +
     '<section class="card"><div class="set-row"><span class="lbl">Build</span><span class="tiny muted" id="ver-line" title="Sakinah build">' + VERSION + " · Pi</span></div>" +
@@ -1723,7 +1900,7 @@ function reportPost(postId) {
   promptModal({
     title: "Report this post",
     note: "Reports go to a human moderation queue with the post text. False reports are visible in the audit log.",
-    placeholder: "What is the concern? e.g. backbiting, private information, a scam…",
+    placeholder: "What is the concern? e.g. personal attacks, private information, a scam…",
     confirm: "Send report",
     onConfirm: async text => {
       await api("report", { post_id: postId, text, reason: text.slice(0, 160) });
@@ -1758,7 +1935,7 @@ async function toggleBookmark(btn, id) {
 async function decideCase(caseId, outcome) {
   promptModal({
     title: outcome === "educate" ? "Educate and keep" : outcome === "uphold" ? "Uphold the action" : "Dismiss the case",
-    note: outcome === "educate" ? "Write the tazkirah the member will see. The post returns to distribution." : outcome === "uphold" ? "The original action stays. A short note helps the member understand." : "Record why the detector was wrong. This feeds review.",
+    note: outcome === "educate" ? "Write the note the member will see. The post returns to distribution." : outcome === "uphold" ? "The original action stays. A short note helps the member understand." : "Record why the detector was wrong. This feeds review.",
     placeholder: "Optional note…", required: false, confirm: "Record decision",
     onConfirm: async note => {
       await modApi("decide", { case_id: caseId, outcome, note });

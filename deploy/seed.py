@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
-"""Sakinah seed runner — fills an empty database with the demo community.
+"""Sakinah seed runner — fills a database with the launch content.
 
-Runs once at server start (and is safe to re-run): if any users exist, the
-seed is skipped. Deterministic ids keep cross-table references stable.
+Runs at server start and is safe to re-run: every backfill is idempotent and
+keyed by deterministic ids, so re-running adds only what is missing and never
+rewrites existing rows.
+
+The launch content is deliberately neutral. The platform still enforces
+consent-based audiences and calm-by-design moderation underneath, but nothing
+in the seeded data carries religious branding.
 """
 
 import sys
 
 import bots
 import db
-from auth import hash_password
-from seed_accounts import ensure_communities, insert_accounts
-from seed_extra import insert_events, insert_messages
-from seed_moderation import insert_moderation
-from seed_posts import insert_posts
+import seed_vast
 
 
 def seed_all():
@@ -21,19 +22,20 @@ def seed_all():
     con = db.connect()
     try:
         inserted = []
-        if insert_accounts(con, hash_password):
-            inserted.append("accounts")
-        if insert_posts(con):
-            inserted.append("posts")
-        if insert_moderation(con):
-            inserted.append("moderation")
-        if insert_events(con):
-            inserted.append("events")
-        if insert_messages(con):
-            inserted.append("messages")
-        # Backfills run on every start; they only add missing seed rows.
-        if ensure_communities(con):
+        report = seed_vast.seed_vast(con)
+        if report["members"]:
+            inserted.append("members")
+        if report["communities"]:
             inserted.append("communities")
+        if report["memberships"]:
+            inserted.append("memberships")
+        if report["posts"]:
+            inserted.append("posts")
+        if report["shorts"]:
+            inserted.append("shorts")
+        if report["engagement"]:
+            inserted.append("engagement")
+        # Bot backfills run on every start; they only add missing rows.
         if bots.ensure_bots(con):
             inserted.append("bots")
         if bots.seed_launch_posts(con):

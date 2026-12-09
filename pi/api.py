@@ -23,11 +23,17 @@ import moderation as mod
 from db import jlist, new_id, now_iso
 
 PUBLIC_ACTIONS = {"feed", "forum", "thread", "communities", "community",
-                  "knowledge", "events", "comments", "apirequest"}
+                  "knowledge", "events", "comments", "apirequest", "shorts"}
 MOD_ROLES = ("moderator", "admin")
 
 _URGENT = re.compile(r"must share|shocking|before.*deleted|urgent", re.I)
 _EMAIL_RE = re.compile(r"^\S+@\S+\.\S+$")
+
+# Shorts: the viewer pages two dozen at a time; anything past that is the
+# "no more shorts" end state. Palettes match the seeded gradient set.
+SHORTS_PAGE = 20
+SHORTS_MAX_CHARS = 300
+SHORTS_PALETTES = 26
 
 
 def _err(message, code=400):
@@ -999,7 +1005,7 @@ def act_queue(con, body, user_id, role, display_name):
 
 
 def act_decide(con, body, user_id, role, display_name):
-    # outcomes: uphold | educate | dismiss (tazkirah-first: educate is the
+    # outcomes: uphold | educate | dismiss (education-first: educate is the
     # default success path)
     outcome = body.get("outcome")
     if outcome not in ("uphold", "educate", "dismiss"):
@@ -1020,7 +1026,7 @@ def act_decide(con, body, user_id, role, display_name):
         con.execute("UPDATE posts SET moderation_state = 'active', "
                     "moderation_note = '' WHERE id = ?", (c["post_id"],))
     note = str(body.get("note") or "") or (
-        "Education note sent (tazkirah). Content kept." if outcome == "educate"
+        "Education note sent. Content kept." if outcome == "educate"
         else "False positive — detector feedback recorded." if outcome == "dismiss"
         else "Action upheld.")
     con.execute("UPDATE moderation_cases SET status = ?, resolution_note = ?, "
@@ -1073,8 +1079,8 @@ def act_appeal_decide(con, body, user_id, role, display_name):
         if case:
             con.execute("UPDATE posts SET moderation_state = 'active', "
                         "moderation_note = ? WHERE id = ?",
-                        ("Appeal upheld — action reversed. Jazakallahu khayran "
-                         "for the appeal.", case["post_id"]))
+                        ("Appeal upheld — action reversed. Thank you for the "
+                         "appeal.", case["post_id"]))
         con.execute("UPDATE moderation_cases SET status = 'appeal_upheld' "
                     "WHERE id = ?", (a["case_id"],))
     con.execute("UPDATE appeals SET status = ?, decision_note = ?, decided_at = ? "
@@ -1094,6 +1100,153 @@ def act_audit(con, body, user_id, role, display_name):
     return 200, {"audit": rows}
 
 
+# ---------------- shorts ----------------
+def _short_pub(s, profiles, viewer_id, viewer_likes):
+    author = profiles.get(s["author_id"])
+    return {
+        "id": s["id"], "text": s["text"], "palette": s["palette"],
+        "views": s["views"], "created_at": s["created_at"],
+        "author": _mini_profile(author),
+        "likes": s["like_count"],
+        "liked_by_me": s["id"] in viewer_likes,
+    }
+
+
+def visible_short(s, viewer_id):
+    """A short row if this viewer may see it, else None."""
+    if s["moderation_state"] == "removed":
+        return False
+    if s["audience"] == "public":
+        return True
+    if not viewer_id:
+        return False
+    return s["author_id"] == viewer_id
+
+
+def act_shorts(con, body, user_id):
+    """Page the shorts two dozen at a time, then stop.
+
+    Members author these; the viewer swipes vertically through the pages and
+    the last page ends with a clear "no more shorts" state. Held and removed
+    shorts stay hidden from everyone but their author.
+    """
+    offset = max(0, safe_int(body.get("offset") or 0))
+    limit = min(SHORTS_PAGE, max(1, safe_int(body.get("limit") or SHORTS_PAGE,
+                                 SHORTS_PAGE)))
+    rows = [dict(r) for r in con.execute(
+        "SELECT s.*, "
+        "  COALESCE(l.n, 0) AS like_count "
+        "FROM shorts s "
+        "LEFT JOIN (SELECT short_id, COUNT(*) AS n FROM short_likes "
+        "           GROUP BY short_id) l ON l.short_id = s.id "
+        "ORDER BY s.created_at DESC").fetchall()]
+    profiles = {r["id"]: dict(r) for r in con.execute(
+        "SELECT * FROM profiles").fetchall()}
+    viewer_likes = set()
+    if user_id:
+        viewer_likes = {r["short_id"] for r in con.execute(
+            "SELECT short_id FROM short_likes WHERE user_id = ?",
+            (user_id,)).fetchall()}
+
+    pool = [s for s in rows
+            if (s["moderation_state"] != "held" and visible_short(s, user_id))
+            or s["author_id"] == user_id]
+    page = pool[offset:offset + limit]
+    out = [_short_pub(s, profiles, user_id, viewer_likes) for s in page]
+    reached_end = offset + len(page) >= len(pool)
+    return 200, {
+        "shorts": out, "total": len(pool), "offset": offset,
+        "next_offset": offset + len(page), "has_more": not reached_end,
+        "end_message": "No more shorts" if reached_end else "",
+    }
+
+
+def act_short_post(con, body, user_id):
+    """Author a short. Members only; bots are excluded by the server."""
+    text = str(body.get("text") or "").strip()
+    if not text:
+        return _err("empty short")
+    if len(text) > SHORTS_MAX_CHARS:
+        return _err("short too long (max %d characters)" % SHORTS_MAX_CHARS)
+    row = con.execute("SELECT is_bot FROM profiles WHERE id = ?",
+                      (user_id,)).fetchone()
+    if not row or row["is_bot"]:
+        return _err("shorts are for members, not automated accounts", 403)
+    palette = safe_int(body.get("palette"), 0) % SHORTS_PALETTES
+    audience = body.get("audience") or "public"
+    if audience not in ("public", "connections", "onlyme"):
+        audience = "public"
+
+    # Deterministic scan; a flagged short is held, never silently published.
+    scan = mod.scan_post(text)
+    decision = scan["decision"]
+    state, note = mod.state_and_note(decision)
+
+    short_id = new_id()
+    con.execute(
+        "INSERT INTO shorts (id, author_id, text, palette, audience, "
+        "moderation_state, moderation_note, views, created_at) "
+        "VALUES (?,?,?,?,?,?,?,?,?)",
+        (short_id, user_id, text, palette, audience, state, note, 0, now_iso()),
+    )
+    if decision != "allow":
+        case_id = mod.record_case(
+            con, short_id, scan, decision,
+            "queued" if decision == "hold" else "upheld", note)
+        detail = ", ".join(s["label"] for s in scan["signals"]) or "none"
+        mod.record_audit(con, case_id, "algorithm", "short_scan_" + decision,
+                         detail)
+    con.commit()
+
+    short = con.execute("SELECT * FROM shorts WHERE id = ?",
+                        (short_id,)).fetchone()
+    profiles = {r["id"]: dict(r) for r in con.execute(
+        "SELECT * FROM profiles").fetchall()}
+    s = dict(short)
+    s["like_count"] = 0
+    return 200, {
+        "short": _short_pub(s, profiles, user_id, set()),
+        "decision": decision, "note": note,
+        "signals": [s["label"] for s in scan["signals"]],
+    }
+
+
+def act_short_like(con, body, user_id):
+    short_id = body.get("short_id")
+    if not short_id:
+        return _err("short_id required")
+    if not con.execute("SELECT 1 FROM shorts WHERE id = ?",
+                       (short_id,)).fetchone():
+        return _err("short not found", 404)
+    ex = con.execute("SELECT 1 FROM short_likes WHERE short_id = ? AND user_id = ?",
+                     (short_id, user_id)).fetchone()
+    if ex:
+        con.execute("DELETE FROM short_likes WHERE short_id = ? AND user_id = ?",
+                    (short_id, user_id))
+        liked = False
+    else:
+        con.execute("INSERT INTO short_likes (short_id, user_id, created_at) "
+                    "VALUES (?,?,?)", (short_id, user_id, now_iso()))
+        liked = True
+    con.commit()
+    return _ok(liked=liked)
+
+
+def act_short_view(con, body, user_id):
+    """Count a view on a short the viewer is allowed to see."""
+    short_id = body.get("short_id")
+    row = con.execute("SELECT * FROM shorts WHERE id = ?",
+                      (short_id or "",)).fetchone()
+    if not row:
+        return _err("short not found", 404)
+    s = dict(row)
+    if not visible_short(s, user_id):
+        return _err("short not found", 404)
+    con.execute("UPDATE shorts SET views = views + 1 WHERE id = ?", (short_id,))
+    con.commit()
+    return _ok(views=s["views"] + 1)
+
+
 ACTIONS = {
     "me": act_me, "feed": act_feed, "post": act_post, "like": act_like,
     "comment": act_comment, "bookmark": act_bookmark, "follow": act_follow,
@@ -1106,6 +1259,8 @@ ACTIONS = {
     "start-conversation": act_start_conversation,
     "send-message": act_send_message, "read-messages": act_read_messages,
     "events": act_events,
+    "shorts": act_shorts, "short-post": act_short_post,
+    "short-like": act_short_like, "short-view": act_short_view,
 }
 
 MOD_ACTIONS = {

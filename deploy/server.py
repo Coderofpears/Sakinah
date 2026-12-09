@@ -485,12 +485,12 @@ class Handler(BaseHTTPRequestHandler):
                 "rationale": review.get("rationale") or "",
                 "degraded": False,
             })
-        # provider hiccup: fail safe to hold (tabayyun), never fail open
+        # provider hiccup: fail safe to hold, never fail open
         return self._send(200, {
             "decision": "hold", "harm": None, "benefit": None, "net": None,
             "confidence": None, "signals": [],
-            "rationale": "AI decider unavailable or unclear — content held for "
-                         "human review (tabayyun).",
+            "rationale": "AI reviewer unavailable or unclear — content held "
+                         "for human review.",
             "degraded": True,
         })
 
