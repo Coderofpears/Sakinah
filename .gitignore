@@ -1,0 +1,25 @@
+# secrets and runtime state — never commit
+secrets/
+data/
+*.db
+*.db-wal
+*.db-shm
+*.key
+
+# local-only archives and development scratch
+backup/
+server/
+supabase/
+training/
+.playwright-mcp/
+_*.py
+*.bak
+__pycache__/
+*.pyc
+
+# local QA screenshots
+*.png
+
+# OS noise
+.DS_Store
+Thumbs.db

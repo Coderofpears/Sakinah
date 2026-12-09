@@ -1,0 +1,23 @@
+[Unit]
+Description=Sakinah - personal-first social platform (Pi-native: SQLite, local auth, local AI moderation)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=user
+WorkingDirectory=/home/user/sakinah
+Environment=PORT=8080
+Environment=PYTHONUNBUFFERED=1
+Environment=SAKINAH_DATA_DIR=/home/user/sakinah/data
+ExecStart=/usr/bin/python3 /home/user/sakinah/server.py
+# Startup app: start on boot and always come back if it ever exits.
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=full
+ReadOnlyPaths=/home/user/sakinah/www
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
