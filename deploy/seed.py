@@ -12,7 +12,6 @@ in the seeded data carries religious branding.
 
 import sys
 
-import bots
 import db
 import seed_vast
 
@@ -35,11 +34,6 @@ def seed_all():
             inserted.append("shorts")
         if report["engagement"]:
             inserted.append("engagement")
-        # Bot backfills run on every start; they only add missing rows.
-        if bots.ensure_bots(con):
-            inserted.append("bots")
-        if bots.seed_launch_posts(con):
-            inserted.append("bot posts")
         return inserted
     finally:
         con.close()

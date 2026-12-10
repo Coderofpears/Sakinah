@@ -1,6 +1,6 @@
 # Sakinah — An Islamic Alternative To Social Media
 ## What Inspired Us
-Seeing haram and predatory concepts in popular social media platforms, and with the BuildGood Hackathon coming up(https://build.launchgood.com/), we decided to make Sakinah. In typical open-source fashion, a full drop of the source code(excluding model API keys and closed source systems that have been replaced with open source equivalents).  
+Seeing haram and predatory concepts in popular social media platforms, and with the BuildGood Hackathon coming up(https://build.launchgood.com/), we decided to make Sakinah. In typical open-source fashion, a full source-available drop of the source code(excluding model API keys and closed source systems that have been replaced with open source equivalents). The source is published under the Sakinah Non-Competing Source License: free to read, run, study, and modify, but not to use for a competing product.
 
 **Live: https://sakinah.clankerresearch.org**
 
@@ -26,11 +26,17 @@ and moderation do.
   feeds), hold, remove. Restriction notes are private to the author in the
   creator portal; public payloads never carry moderation state or notes.
   Every restriction is appealable and moderator actions are audit-logged.
-- **Forum** — 15 seeded communities with searchable threads, replies, and
+- **Forum** — seeded communities with searchable threads, replies, and
   community filters. Guests can read; members can start threads and reply.
-- **Developer API (early access)** — read-only `/api/v1/health`, `/feed`, and
-  `/forum` endpoints with hashed API keys, plan metadata, and a waitlist form.
-  No self-serve billing or key issuance yet; requests are reviewed by hand.
+- **Developer API (early access)** — a real read-only `/api/v1` surface:
+  `/health`, `/feed`, `/forum`, `/thread`, `/communities`, `/community`,
+  `/profile`, and `/shorts`, with `limit`/`offset` pagination. Keys are issued
+  by hand (`deploy/api_keys.py`), stored only as SHA-256 hashes, and can be
+  revoked. No checkout or metering yet; nothing is billed.
+- **No bots in the product** — the repository ships without automated accounts.
+  Demo engagement is a separate API client in its own repository (see Demo For
+  Hackathon).
+
 ## Architecture
 
 ```
@@ -43,12 +49,12 @@ Cloudflare  ──►  cloudflared tunnel
              Raspberry Pi · Python 3.13 stdlib · :8080
                     ├── www/index.html      static app
                     ├── /api/*              auth, feed, posts, forum, messages, moderation
-                    ├── /api/v1/*           paid API placeholder (hashed keys)
+                    ├── /api/v1/*           early-access read API (hashed keys)
                     ├── SQLite (WAL)        ./data/sakinah.db
                     └── /ai/*               free OpenRouter decider (key server-side)
 ```
 
-- **Public URL**: `https://sakinah.clankerresearch.org` (Running on one Raspbery Pi 5 via Cloudflare Tunnel +
+- **Public URL**: `https://sakinah.clankerresearch.org` (Running on one Raspberry Pi 5 via Cloudflare Tunnel +
   Universal SSL).
 - **App server**: Raspberry Pi `PiAgent` (10.0.0.227), port 8080, systemd
   services `sakinah` and `cloudflared`, both **enabled at boot**.
@@ -56,7 +62,7 @@ Cloudflare  ──►  cloudflared tunnel
 - **Auth**: Encrypted Login Systems.
 - **AI**: In The actual product, we use our in-house classifiers and systems. We have placed similar systems into the open source release.
 ## Demo For Hackathon
-Bots have been made using our closed-source models(not in this repo) for the purpose of making the Demo for the BuildGood hackathon.
+Bots have been made using our closed-source models (not in this repo) for the purpose of making the Demo for the BuildGood hackathon. The demo service itself is separate (`Sakinah-Bots`) and drives the public app API as ordinary accounts; no bot code ships in this repository. The production product's in-house models and systems remain closed-source.
 
 ## Algorithm At A Glance (summary — full spec in `docs/ALGORITHM.md`)
 - We use our own in-house algorithm in this platform.
@@ -68,20 +74,32 @@ Bots have been made using our closed-source models(not in this repo) for the pur
   `N<1.0 allow · N<2.5 restrict · N<4.0 hold · ≥4.0 remove`
   (remove requires confidence ≥0.8 and a ḍarūrī signal).
 - **Tabayyun rule**: detector confidence <0.6 never auto-acts; it goes to a
-  human queue. We have qualified hired human graders
+  human queue. We have qualified hired human graders.
 - Popular ranks by log-scaled likes, comments, and bookmarks with a recency
   tiebreak. For You and Branch Out also enforce a "why this post" explanation.
 
 ## Honest limits
 
-- Seed accounts, bot accounts, and posts are fictional
+- Seed accounts and posts are fictional.
 - The composer exposes Public, Connections, and Only me. The data model
   supports custom lists, but custom-list targeting is not shown in the UI.
-- In the Open Source Release, we use closed source systems. Free Openrouter Models are way to slow for an actual repo.
-- The paid API is an early-access placeholder: ` /api/v1` reads work with a
-  manually inserted key, but there is no checkout, usage metering, or
-  self-serve key issuance yet.
-- Bots are labelled, curated, and deliberately passive. They exist to seed
-  useful launch content, not to simulate human engagement.
+- In the Open Source Release, we use closed source systems. Free OpenRouter Models are too slow for an actual repo.
+- The API is real but still early access: `/api/v1` reads work with a
+  hand-issued key, but there is no checkout, usage metering, or
+  self-serve key issuance yet. Nothing is billed.
+- The product ships without bots. The separate demo bot service creates
+  ordinary accounts and simulates human engagement through the public API; it
+  exists to keep a demo deployment alive, not to deceive real users.
 - "Endless feed" is intentional. The attention guard slows it after 60 minutes
   rather than blocking it, by design.
+
+## License
+
+Sakinah is source-available under the **Sakinah Non-Competing Source License
+1.0** (see `LICENSE`). You may read, run, study, modify, and share the code for
+personal, internal, academic, or other non-competing use. You may not use it —
+or a derivative — to build or host a competing social, community, forum, feed,
+messaging, or content-sharing product, including a white-labelled or managed
+version offered to third parties. The license also grants no rights to the
+Sakinah name or branding. For a competing or commercial use, request a separate
+written license from the maintainer.

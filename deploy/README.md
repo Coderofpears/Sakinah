@@ -4,12 +4,12 @@
 
 - **Public URL: https://sakinah.clankerresearch.org** (HTTPS, Cloudflare
   Universal SSL, HTTP/2).
-- **Current release: Sakinah v3.2.0 · Pi-native** — one self-contained
-  frontend, stdlib Python backend, local SQLite, forum, labelled bots, a
-  full-screen user-posted shorts viewer, and a paid-API placeholder. The
-  platform is seeded vast and neutral: 108 communities, 1,166 posts, 59 member
-  profiles, and 26 shorts, with no religious branding left in the UI, seed
-  copy, moderation notes, or AI prompts.
+- **Current release: Sakinah v4.0.0 · Pi-native** — one self-contained
+  frontend, stdlib Python backend, local SQLite, forum, user-posted shorts, and
+  a real read-only API (`/api/v1`) behind hand-issued keys. The platform is
+  seeded vast and neutral: 108 communities, 1,150 posts, 53 member profiles,
+  and 26 shorts. The product ships **without bots**; a separate demo service
+  (its own repository) drives gentle engagement through the public API.
 - **App server: Raspberry Pi `PiAgent` (10.0.0.227), port 8080** — Python
   3.13.5, systemd unit `sakinah.service` (**enabled**, **active**, boot-tested).
 - **Tunnel: Cloudflare Tunnel `sakinah`**, ID
@@ -39,11 +39,11 @@ Cloudflare edge ──► cloudflared (Pi, systemd)
                   server.py (Python 3.13 stdlib, ThreadingHTTPServer)
                     ├── GET /            www/index.html + static assets
                     ├── POST /api/*      auth + 30 member actions
-                    ├── GET  /api/v1/*   paid API placeholder (hashed keys)
+                    ├── GET  /api/v1/*   read-only API (hashed keys, pagination)
                     ├── POST /api/mod/*  5 moderator/admin actions
                     ├── POST /ai/decide  draft moderation (session required)
                     ├── GET  /ai/status  public health, never the key
-                    └── bot worker       slow curated publisher (daemon thread)
+                    └── no bot workers   the product ships without bots
                        │
                        ├── data/sakinah.db   SQLite WAL
                        └── secrets/openrouter_key.txt
@@ -81,10 +81,10 @@ auth.py                     PBKDF2 password hashing, hashed session tokens
 db.py                       schema, connections, helpers
 moderation.py               deterministic detectors, cases, audit
 ai.py                       OpenRouter chain, deadlines, fail-safe
-bots.py                     labelled bot personas, curated posts, publisher
-seed.py                     seed runner (vast seed + idempotent bot backfills)
+api_keys.py                 issue / list / revoke /api/v1 keys (CLI)
+seed.py                     seed runner (vast seed, idempotent)
 seed_vast.py                vast neutral seed: members, communities, posts,
-                            shorts, engagement (deterministic ids)
+                            shorts, engagement (deterministic ids), no bots
 sakinah.service             systemd unit
 www/index.html              the entire frontend
 secrets/openrouter_key.txt  chmod 600, never in git
@@ -126,7 +126,7 @@ curl -sI http://127.0.0.1:8080/ | head
 ```
 
 The first start creates `data/sakinah.db` and seeds the vast platform (108
-communities, 1,166 posts, 26 shorts, labelled bots). If
+communities, 1,150 posts, 26 shorts, 53 members; no bots). If
 `secrets/openrouter_key.txt` is absent, the app still runs: deterministic
 moderation decides, knowledge uses keyword matching, and the UI shows the AI as
 not configured.
@@ -139,19 +139,26 @@ not configured.
    reference not set…`) — use SCP or the native `scp.exe` instead. Verify each
    upload with `sha256sum` against the local hash before restarting.
 2. `sudo systemctl restart sakinah.service`. Startup applies forward-only
-   schema migrations (v3.2 adds the `shorts` / `short_likes` tables and their
-   indexes) and idempotent backfills. Existing users, sessions, and API keys
-   are never modified by a plain restart.
-3. For a **full content reset** (the v3.2 vast re-seed): stop the service, run
+   schema migrations and idempotent seed backfills. Existing users, sessions,
+   and API keys are never modified by a plain restart. v4.0.0 removed the bot
+   publisher and the seed's bot backfills; the schema retains the legacy
+   `is_bot` column and `bot_log` table for compatibility.
+3. **Retiring legacy bots (v4.0.0 upgrade path):** on an install seeded before
+   v4.0.0, six `is_bot = 1` profiles and their posts still exist. After the
+   restart, run `python3 _retire_bots.py --retire` on the Pi (from
+   `/home/user/sakinah`). It takes a consistent backup first, then deletes only
+   bot-authored rows and the bot profiles — human accounts, sessions, and API
+   keys are untouched.
+4. For a **full content reset**: stop the service, run
    `python3 _wipe_content.py --wipe` — it takes a consistent SQLite backup
    first, then empties every content table and removes bot profiles while
    preserving human accounts, sessions, and API keys — then start the service,
    which re-seeds the vast platform from `seed_vast.py`. The wipe is idempotent
    and safe to re-run.
-4. Verify: `systemctl is-active sakinah`, `curl -s localhost:8080/ai/status`,
+5. Verify: `systemctl is-active sakinah`, `curl -s localhost:8080/ai/status`,
    check `journalctl` for `seeded: …`, and compare `sha256sum` on the Pi with
    the hashes in `pi/README.md`.
-5. Refresh `pi/` from the deployed files and update `pi/README.md`, so the
+6. Refresh `pi/` from the deployed files and update `pi/README.md`, so the
    repository snapshot stays byte-exact.
 
 No `daemon-reload` is needed for code-only updates. It is needed only after
@@ -204,30 +211,49 @@ sudo systemctl start sakinah.service   # creates + seeds a fresh vast DB
 ```
 
 The seed is idempotent: it skips duplicate accounts, communities, and posts
-whenever data already exists, and the bot backfills run on every start, so an
-existing database upgrades in place. Forward-only schema migrations (the v3.2
-`shorts` / `short_likes` tables and their indexes) are in `db.migrate()` /
-`db.init()`.
+whenever data already exists. Forward-only schema migrations (including the
+v3.2 `shorts` / `short_likes` tables and their indexes) are in `db.migrate()` /
+`db.init()`. v4.0.0 adds no schema change; it removes the bot publisher from
+`server.py` and the bot backfills from `seed.py`.
 
-## Bots and the launch feed
+## Demo bot service (separate repository)
 
-- Six accounts (`sakinah_library`, `_makers`, `_science`, `_garden`,
-  `_service`, `_arts`) have `profiles.is_bot = 1`, deterministic ids
-  (`b0700000-…`), and an unusable password (`!bot-no-login!`).
-- Bot posts are drawn from the curated `seed_vast.TOPICS` banks — four items
-  per bot, 24 total. On first seed the first 16 are published with staggered
-  timestamps; the remaining 8 are published one every 45 minutes
-  (`SAKINAH_BOT_INTERVAL` seconds, default 2700, minimum 300).
-- Bot posts pass the deterministic moderation scan before insertion. Bots never
-  like, comment, follow, message, or author shorts, and are labelled `bot` in
-  the UI. `short-post` returns 403 for a bot.
-- `SAKINAH_BOTS=0` disables the background publisher. Seed backfills still
-  apply.
+- **The product ships with no bots.** `server.py` starts no bot worker,
+  `seed.py` seeds no bot accounts or posts, and `bots.py` no longer exists.
+  The `profiles.is_bot` column and `bot_log` table remain only for schema
+  compatibility with older databases.
+- Demo engagement is provided by `Sakinah-Bots`, a separate stdlib-only HTTP
+  client in its own repository. It creates **ordinary accounts** through
+  `/api/signup` (no `is_bot` flag) and then uses `/api/feed`, `/api/follow`,
+  `/api/join`, `/api/like`, `/api/comment`, `/api/bookmark`, and `/api/post`
+  exactly like a browser.
+- It never touches SQLite, never authors shorts, and never sends private
+  messages. `data/state.json` records what each account already did, so a
+  restart does not repeat likes, follows, comments, or posts. Account passwords
+  are derived from a local `data/bot_secret.txt` (600) with HMAC-SHA256; no
+  plaintext passwords are stored.
+- On the Pi it runs as `sakinah-bots.service` from
+  `/home/user/sakinah-bots/`, with `SAKINAH_BASE_URL=http://127.0.0.1:8080`
+  and a default 45-second jittered interval. Stopping the service leaves the
+  platform unchanged.
+
+## Retiring legacy bots
+
+`_retire_bots.py` (operational helper, gitignored) removes the six legacy
+`is_bot = 1` profiles, their posts, and their bot rows from an older database
+without a full content wipe:
+
+```bash
+python3 _retire_bots.py            # dry run: report what would go
+python3 _retire_bots.py --retire   # backup, then delete only bot rows
+```
+
+Human accounts, sessions, API keys, and all member content are preserved.
 
 ## Shorts
 
-- User-posted only — bots never author shorts (`short-post` returns 403 for a
-  bot). The viewer is a full-screen vertical swipe surface (wheel, touch, and
+- User-posted only. `short-post` still refuses legacy `is_bot` accounts with
+  403. The viewer is a full-screen vertical swipe surface (wheel, touch, and
   keyboard paging) with a like button and a view counter.
 - `POST /api/shorts` pages 20 at a time (`SHORTS_PAGE`); after the last page it
   returns `has_more: false` and `end_message: "No more shorts"`. The seeded set
@@ -243,19 +269,37 @@ existing database upgrades in place. Forward-only schema migrations (the v3.2
 - Shorts live in dedicated `shorts` + `short_likes` tables so feed queries never
   filter a second content type.
 
-## Paid API placeholder
+## API v1 (early access)
 
-- `GET /api/v1/health` is public.
-- `GET /api/v1/feed?limit=20` and `GET /api/v1/forum?limit=30` require
-  `Authorization: Bearer <key>` or `X-API-Key`. `limit` is capped at 50.
-- Keys exist only as SHA-256 hashes in `api_keys`; there is no self-serve
-  issuance or billing. The Developer API page collects waitlist requests into
-  `api_requests`.
-- To issue a key manually:
-  `python3 -c "import hashlib,sys;print(hashlib.sha256(sys.argv[1].encode()).hexdigest())" '<key>'`
-  then insert the hash into `api_keys` with a plan and `active = 1`.
-- The v1 endpoints return active public posts/threads only. Private, held,
-  restricted, and removed content is never included.
+Real, read-only, and still behind the scenes: keys are issued by hand and
+nothing is billed.
+
+- `GET /api/v1/health` is public: service name, version, `status:
+  early-access`, and the endpoint list.
+- Keyed endpoints: `/feed`, `/forum`, `/thread?id=`, `/communities`,
+  `/community?id=`, `/profile?username=` (or `?id=`), and `/shorts`.
+- Auth: `Authorization: Bearer <key>` or `X-API-Key: <key>`. Missing or
+  revoked keys return 401; unknown ids/profiles return 404.
+- Send a descriptive `User-Agent`. Cloudflare blocks some default library
+  agents (for example `Python-urllib/3.13`) at the edge with error 1010, before
+  the request reaches the app. `curl`, browsers, and named clients work.
+- Pagination: `limit` (default 20, max 50) and `offset` (default 0). Responses
+  carry `meta: {count, limit, offset, next_offset, has_more, plan}`.
+- Issue, list, and revoke keys with the CLI:
+
+  ```bash
+  python3 api_keys.py issue --name "partner" --plan starter
+  python3 api_keys.py list
+  python3 api_keys.py revoke --id <key-id>
+  python3 api_keys.py revoke --key <plaintext-key>
+  ```
+
+  The plaintext key is printed **once**; SQLite stores only its SHA-256 hash.
+  Plans (`starter`/`studio`/`scale`) are labels for early-access bookkeeping.
+- The v1 surface returns active public content only. Private, connections-only,
+  only-me, held, restricted, and removed content is never included, and no
+  `moderation_*` field ever appears.
+- The Developer API page still collects waitlist requests into `api_requests`.
 
 ## AI behaviour and limits
 
@@ -423,6 +467,56 @@ the old v3.1 state is recoverable.
 - [x] `pi/` refreshed from the live files; all 11 code files plus
       `www/index.html` are byte-identical to `deploy/` (see `pi/README.md`).
 
+## Verification record — 2026-12-09 (EST) / 2026-12-10 (UTC), v4.0.0
+
+Deployment was in-place: no DB reset, no schema change, and no new product
+dependency. The legacy-bot retirement took a consistent backup first
+(`data/sakinah.db.pre-bot-retire-20261209-221202`).
+
+- [x] Six files uploaded (`api.py`, `server.py`, `seed.py`, `api_keys.py`,
+      `_retire_bots.py`, `www/index.html`); `sha256sum` on the Pi matched all
+      six local hashes before the restart. `api.py` and `seed_vast.py` were
+      re-uploaded later with the private-community guard and the membership
+      fix; both hashes matched before the final restart.
+- [x] Legacy bots retired with `_retire_bots.py --retire`: 6 bot profiles,
+      24 bot-authored posts, and 18 bot memberships removed; 0 bot profiles
+      remain. Human accounts, sessions, and API keys were preserved;
+      `PRAGMA integrity_check` = ok. `bots.py` was deleted from the Pi.
+- [x] Restart clean: `sakinah.service` `active`, no seed line (data already
+      present), no bot worker, and `Sakinah server listening on 0.0.0.0:8080 …
+      key=configured`.
+- [x] Live HTML byte-identical to `deploy/www/index.html`
+      (147,087 bytes, SHA-256 `1a9a4950…`); Cloudflare injects no beacon.
+- [x] `/api/v1` live with a temporary hand-issued key: `/health` 200 without a
+      key; `/feed` 401 without one; `/feed` (pagination advances), `/forum`,
+      `/thread`, `/communities`, `/community`, `/profile`, and `/shorts` all
+      200 with `meta.limit/offset/next_offset/has_more/plan`; unknown profile
+      404; revoked key 401. Responses contained only active public content and
+      no `moderation_*` fields. All smoke keys were revoked and their rows
+      removed; `api_keys` is empty.
+- [x] Edge note: Cloudflare rejects the default `Python-urllib/3.13` agent with
+      error 1010; a descriptive `User-Agent` works. This is documented on the
+      Developer API page and in this runbook.
+- [x] Separate demo service deployed at `/home/user/sakinah-bots/`, systemd
+      unit `sakinah-bots` **enabled** and **active**. It created six ordinary
+      accounts through `/api/signup` (`is_bot = 0`), then warm-up followed 12
+      members and joined communities; paced engagement followed (5 likes,
+      3 comments, and 1 post captured). It authored 0 shorts;
+      `bot_secret.txt` and `state.json` are `600`.
+- [x] A restart after the demo signups exposed a seed quirk: membership picks
+      depended on the full member list, so six new accounts shifted the RNG and
+      added three more communities to each existing member. Fixed in
+      `seed_vast.ensure_memberships` with a per-user RNG that skips members who
+      already have at least three communities. A further restart inserted
+      nothing and left per-user counts unchanged.
+- [x] Database at verification: profiles 65 (59 product + 6 demo-service
+      accounts; 0 `is_bot`), posts 1,151, shorts 26, likes 895, comments 323,
+      bookmarks 160, follows 237, memberships 381, `bot_log` 0, `api_keys` 0,
+      `PRAGMA integrity_check` = ok.
+- [x] `pi/` refreshed from the live files; all 9 Python files, the service
+      unit, and `www/index.html` are byte-identical to `deploy/` (see
+      `pi/README.md`), and `bots.py` is gone from the snapshot.
+
 ## App actions (frontend contract)
 
 `POST /api/<action>` where action is one of:
@@ -448,15 +542,18 @@ response does. Endless feed re-passes after the last page. For You and Branch
 Out carry `score` and `why`; a greedy diversity pass limits same-author and
 same-community streaks.
 
-`GET /api/v1/feed?limit=N` and `GET /api/v1/forum?limit=N` require an API key;
-`GET /api/v1/health` is public. The Developer API page posts to
-`/api/apirequest`.
+`GET /api/v1/<endpoint>` endpoints are `health` (public), `feed`, `forum`,
+`thread`, `communities`, `community`, `profile`, and `shorts` (key required).
+`limit`/`offset` paginate; responses carry `meta.next_offset` and
+`meta.has_more`. The Developer API page posts to `/api/apirequest`.
 
-## Demo accounts (owner demos only)
+## Demo data
 
-`amina|zainab|aisha|fatima|omar|hassan@sakinah.demo` — password
-`sakinah-demo`; `hassan` is the moderator. These are seeded fictional accounts
-and are deliberately **not advertised in the public UI**.
+The vast seed creates 53 display-only members whose password hashes are locked
+(no seed account can log in), 108 communities, 1,150 posts, 26 shorts, and
+neutral engagement. Create a real account through Sign up. Demo engagement for
+a test deployment can be produced by the separate `Sakinah-Bots` service, which
+signs up ordinary accounts through the public API — see its README.
 
 ## Troubleshooting
 
@@ -471,6 +568,5 @@ and are deliberately **not advertised in the public UI**.
   and the `*.pre-wipe-*` / `*.pre-v31-*` backups; rotate/remove old backups if
   needed.
 - **Seeded content missing** — the vast seed (communities, members, posts,
-  shorts, engagement) is idempotent and backfills on restart, and bot posts
-  backfill too. Use the wipe/reset procedure only if you want to rebuild the
-  content from scratch.
+  shorts, engagement) is idempotent and backfills on restart. Use the
+  wipe/reset procedure only if you want to rebuild the content from scratch.

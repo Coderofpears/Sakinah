@@ -1269,7 +1269,11 @@ MOD_ACTIONS = {
 }
 
 
-# ---------------- paid API v1 (placeholder, read-only public data) ----------------
+# ---------------- public API v1 (early access, read-only) ----------------
+# Keys are stored only as SHA-256 hashes. This surface returns active, public
+# content only: never private, held, restricted, or removed rows. It is still
+# "behind the scenes" — keys are issued by hand and nothing is billed yet.
+
 def validate_key(con, token):
     """Resolve an API key without storing the plaintext anywhere."""
     token = str(token or "").strip()
@@ -1281,12 +1285,21 @@ def validate_key(con, token):
     return dict(row) if row else None
 
 
+def touch_key(con, key_id):
+    """Record a successful use without storing anything sensitive."""
+    con.execute("UPDATE api_keys SET last_used_at = ? WHERE id = ?",
+                (now_iso(), key_id))
+    con.commit()
+
+
 def _v1_author(profiles, author_id):
     a = profiles.get(author_id)
     if not a:
         return None
     return {"id": a["id"], "username": a["username"],
-            "display_name": a["display_name"], "is_bot": bool(a.get("is_bot"))}
+            "display_name": a["display_name"],
+            "avatar_color": a["avatar_color"],
+            "is_bot": bool(a.get("is_bot"))}
 
 
 def _v1_community(communities, community_id):
@@ -1294,43 +1307,185 @@ def _v1_community(communities, community_id):
     return ({"id": c["id"], "name": c["name"], "icon": c["icon"]} if c else None)
 
 
-def v1_feed(con, limit=20):
-    """Public, active, recommendation-enabled posts only. No private fields."""
-    posts, profiles, communities = load_posts(con)
-    out = []
+def _v1_meta(items, limit, offset):
+    page = items[offset:offset + limit]
+    return {"count": len(page), "limit": limit, "offset": offset,
+            "next_offset": offset + len(page),
+            "has_more": offset + len(page) < len(items)}
+
+
+def _v1_public_posts(con):
+    """All active public posts in public communities, newest first."""
+    posts, profiles, communities = load_posts(con, limit=2000)
+    visible = []
     for p in posts:
-        if (p["moderation_state"] != "active" or p["audience"] != "public"
-                or not p["recommend"]):
+        if p["moderation_state"] != "active" or p["audience"] != "public":
             continue
-        out.append({
-            "id": p["id"], "text": p["text"], "created_at": p["created_at"],
-            "author": _v1_author(profiles, p["author_id"]),
-            "community": _v1_community(communities, p["community_id"]),
-            "stats": {"likes": p["like_count"], "comments": p["comment_count"],
-                      "bookmarks": p["bookmark_count"]},
-        })
-        if len(out) >= limit:
-            break
-    return {"version": "v1", "data": out,
-            "meta": {"count": len(out), "plan": "paid-placeholder"}}
+        if p["community_id"]:
+            c = communities.get(p["community_id"]) or {}
+            if c.get("visibility") != "public":
+                continue
+        visible.append(p)
+    return visible, profiles, communities
 
 
-def v1_forum(con, limit=30):
-    posts, profiles, communities = load_posts(con)
+def _v1_post(p, profiles, communities):
+    return {
+        "id": p["id"], "text": p["text"], "created_at": p["created_at"],
+        "author": _v1_author(profiles, p["author_id"]),
+        "community": _v1_community(communities, p["community_id"]),
+        "stats": {"likes": p["like_count"], "comments": p["comment_count"],
+                  "bookmarks": p["bookmark_count"]},
+    }
+
+
+def v1_feed(con, limit=20, offset=0):
+    """Active, public, recommendation-enabled posts. No private fields."""
+    posts, profiles, communities = _v1_public_posts(con)
+    feed = [p for p in posts if p["recommend"]]
+    data = [_v1_post(p, profiles, communities)
+            for p in feed[offset:offset + limit]]
+    return {"version": "v1", "data": data,
+            "meta": _v1_meta(feed, limit, offset)}
+
+
+def v1_forum(con, limit=30, offset=0):
+    """Active public community threads, newest activity first."""
+    posts, profiles, communities = _v1_public_posts(con)
     threads = []
     for p in posts:
-        if (p["moderation_state"] != "active" or p["audience"] != "public"
-                or not p["community_id"]):
+        if not p["community_id"]:
             continue
-        title, _ = _thread_summary(p["text"])
+        title, excerpt = _thread_summary(p["text"])
         threads.append({
-            "id": p["id"], "title": title, "created_at": p["created_at"],
+            "id": p["id"], "title": title, "excerpt": excerpt,
+            "created_at": p["created_at"],
             "last_activity": max(p["created_at"], p["last_comment_at"] or ""),
             "author": _v1_author(profiles, p["author_id"]),
             "community": _v1_community(communities, p["community_id"]),
             "replies": p["comment_count"],
         })
-        if len(threads) >= limit:
-            break
-    return {"version": "v1", "data": threads,
-            "meta": {"count": len(threads), "plan": "paid-placeholder"}}
+    threads.sort(key=lambda t: (t["last_activity"], t["created_at"], t["id"]),
+                 reverse=True)
+    return {"version": "v1", "data": threads[offset:offset + limit],
+            "meta": _v1_meta(threads, limit, offset)}
+
+
+def v1_thread(con, post_id):
+    """One active public thread with its public replies, or None."""
+    row = con.execute("SELECT * FROM posts WHERE id = ?", (post_id,)).fetchone()
+    if not row:
+        return None
+    p = dict(row)
+    if p["moderation_state"] != "active" or p["audience"] != "public":
+        return None
+    p.update({
+        "like_count": con.execute(
+            "SELECT COUNT(*) AS n FROM likes WHERE post_id = ?",
+            (post_id,)).fetchone()["n"],
+        "comment_count": con.execute(
+            "SELECT COUNT(*) AS n FROM comments WHERE post_id = ?",
+            (post_id,)).fetchone()["n"],
+        "bookmark_count": con.execute(
+            "SELECT COUNT(*) AS n FROM bookmarks WHERE post_id = ?",
+            (post_id,)).fetchone()["n"],
+    })
+    author = con.execute("SELECT * FROM profiles WHERE id = ?",
+                         (p["author_id"],)).fetchone()
+    community = None
+    if p["community_id"]:
+        community = con.execute("SELECT * FROM communities WHERE id = ?",
+                                (p["community_id"],)).fetchone()
+    profiles = {author["id"]: dict(author)} if author else {}
+    communities = {community["id"]: dict(community)} if community else {}
+    payload = _v1_post(p, profiles, communities)
+    title, excerpt = _thread_summary(p["text"])
+    payload["title"] = title
+    payload["excerpt"] = excerpt
+    return {"version": "v1",
+            "data": {"post": payload,
+                     "comments": _comments_payload(con, post_id)}}
+
+
+def v1_communities(con, limit=100, offset=0):
+    """Public community directory with member counts."""
+    members = {r["community_id"]: r["n"] for r in con.execute(
+        "SELECT community_id, COUNT(*) AS n FROM community_members "
+        "GROUP BY community_id").fetchall()}
+    cats = []
+    for row in con.execute("SELECT * FROM communities ORDER BY name").fetchall():
+        c = dict(row)
+        if c["visibility"] != "public":
+            continue
+        cats.append({
+            "id": c["id"], "name": c["name"], "icon": c["icon"],
+            "description": c["description"], "visibility": c["visibility"],
+            "members": members.get(c["id"], 0),
+        })
+    return {"version": "v1", "data": cats[offset:offset + limit],
+            "meta": _v1_meta(cats, limit, offset)}
+
+
+def v1_community(con, community_id):
+    """One public community with its member count, or None."""
+    row = con.execute("SELECT * FROM communities WHERE id = ?",
+                      (community_id,)).fetchone()
+    if not row:
+        return None
+    c = dict(row)
+    if c["visibility"] != "public":
+        return None
+    members = con.execute("SELECT COUNT(*) AS n FROM community_members "
+                          "WHERE community_id = ?",
+                          (community_id,)).fetchone()["n"]
+    return {"version": "v1", "data": {
+        "id": c["id"], "name": c["name"], "icon": c["icon"],
+        "description": c["description"], "visibility": c["visibility"],
+        "members": members,
+    }}
+
+
+def v1_profile(con, user_id=None, username=None):
+    """One public profile summary, by id or username, or None."""
+    if user_id:
+        row = con.execute("SELECT * FROM profiles WHERE id = ?",
+                          (user_id,)).fetchone()
+    elif username:
+        row = con.execute("SELECT * FROM profiles WHERE username = ?",
+                          (username,)).fetchone()
+    else:
+        return None
+    if not row:
+        return None
+    r = dict(row)
+    post_count = con.execute(
+        "SELECT COUNT(*) AS n FROM posts WHERE author_id = ? "
+        "AND moderation_state = 'active' AND audience = 'public'",
+        (r["id"],)).fetchone()["n"]
+    return {"version": "v1", "data": {
+        "id": r["id"], "username": r["username"],
+        "display_name": r["display_name"], "bio": r["bio"],
+        "interests": jlist(r["interests"]),
+        "avatar_color": r["avatar_color"], "is_bot": bool(r.get("is_bot")),
+        "created_at": r["created_at"], "public_posts": post_count,
+    }}
+
+
+def v1_shorts(con, limit=20, offset=0):
+    """Active public shorts, newest first. Read-only."""
+    rows = [dict(r) for r in con.execute(
+        "SELECT s.*, COALESCE(l.n, 0) AS like_count FROM shorts s "
+        "LEFT JOIN (SELECT short_id, COUNT(*) AS n FROM short_likes "
+        "GROUP BY short_id) l ON l.short_id = s.id "
+        "WHERE s.moderation_state = 'active' AND s.audience = 'public' "
+        "ORDER BY s.created_at DESC").fetchall()]
+    profiles = {r["id"]: dict(r) for r in con.execute(
+        "SELECT * FROM profiles").fetchall()}
+    data = [{
+        "id": s["id"], "text": s["text"], "palette": s["palette"],
+        "views": s["views"], "created_at": s["created_at"],
+        "author": _v1_author(profiles, s["author_id"]),
+        "likes": s["like_count"],
+    } for s in rows[offset:offset + limit]]
+    return {"version": "v1", "data": data,
+            "meta": _v1_meta(rows, limit, offset)}

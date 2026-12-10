@@ -754,16 +754,26 @@ def ensure_communities(con):
 
 
 def ensure_memberships(con):
-    """Put every member in a few topic-matched communities."""
+    """Put every member in a few topic-matched communities.
+
+    Picks are seeded per user, so a new signup cannot shift the choices for
+    everyone else, and members who already belong to enough communities are
+    left alone. This keeps restarts genuinely idempotent.
+    """
     members = [r["id"] for r in con.execute(
         "SELECT id FROM profiles WHERE is_bot = 0 ORDER BY id")]
     by_topic = {}
     for i, (_name, _icon, _desc, topic) in enumerate(COMMUNITIES):
         by_topic.setdefault(topic, []).append(_community_id(i))
     topics = sorted(by_topic)
-    rng = _rng()
+    counts = {r["user_id"]: r["n"] for r in con.execute(
+        "SELECT user_id, COUNT(*) AS n FROM community_members "
+        "GROUP BY user_id").fetchall()}
     added = 0
     for uid in members:
+        if counts.get(uid, 0) >= 3:
+            continue
+        rng = random.Random("%d:%s" % (SEED_SEED, uid))
         for topic in rng.sample(topics, 3):
             cid = rng.choice(by_topic[topic])
             cur = con.execute(

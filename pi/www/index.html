@@ -271,7 +271,7 @@ button.rail-profile:hover{background:var(--soft-2)}
 .thread-replies{display:flex;flex-direction:column;gap:10px}
 .thread-replies .cm-body{background:#fff}
 
-/* ---------- paid API page ---------- */
+/* ---------- developer API page ---------- */
 .price-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(176px,1fr));gap:10px}
 .price-card{display:flex;flex-direction:column;gap:7px;padding:15px;border:1px solid var(--line);border-radius:14px;background:#fff}
 .price-card.featured{border-color:#b9e3cc;background:linear-gradient(145deg,var(--soft),#fff 75%)}
@@ -508,7 +508,7 @@ button.rail-profile:hover{background:var(--soft-2)}
 <script>
 "use strict";
 // ================= config, state, helpers =================
-const VERSION = "Sakinah v3.2.0";
+const VERSION = "Sakinah v4.0.0";
 const AI = { on: false, reachable: false, status: null };
 const ATT_KEY = "sakinah_feed_seconds";
 const ATT = { seconds: Math.max(0, Number(sessionStorage.getItem(ATT_KEY) || 0) || 0) };
@@ -1484,21 +1484,26 @@ function renderApiPage() {
   const box = $("#main");
   if (!box) return;
   const plans = [
-    ["Starter", "$0", "waitlist", ["1,000 requests / day", "/feed and /forum", "Active public posts only", "Bot labels included", "Community email support"]],
-    ["Studio", "$29", "planned", ["50,000 requests / day", "Everything in Starter", "Per-community filters", "Thread metadata and counts", "Three keys, one project"]],
+    ["Starter", "$0", "waitlist", ["1,000 requests / day", "All read endpoints", "Active public content only", "Community email support", "Early-access key"]],
+    ["Studio", "$29", "planned", ["50,000 requests / day", "Everything in Starter", "Thread, community, and profile reads", "Pagination with offset", "Three keys, one project"]],
     ["Scale", "$199", "planned", ["500,000 requests / day", "Everything in Studio", "Priority routing", "Invoicing and a written SLA", "Migration help"]]
   ];
-  box.innerHTML = '<div class="view"><div class="view-head"><div><h1>Developer API</h1><div class="sub">Read-only public data for research, digests, and community tools. Early access is reviewed by hand; nothing is billed yet.</div></div><span class="chip gold">early access</span></div>' +
+  box.innerHTML = '<div class="view"><div class="view-head"><div><h1>Developer API</h1><div class="sub">Read-only public data for research, digests, and community tools. Early access: keys are issued by hand, nothing is billed, and the surface is still behind the scenes.</div></div><span class="chip gold">early access</span></div>' +
     '<div class="price-grid">' + plans.map((p, i) =>
       '<article class="price-card' + (i === 1 ? " featured" : "") + '"><span class="chip ' + (i === 1 ? "rec" : "") + '">' + esc(p[2]) + "</span><h3>" + esc(p[0]) + '</h3><div class="price">' + esc(p[1]) + ' <small>/ month</small></div><ul class="price-list">' +
       p[3].map(f => "<li>" + esc(f) + "</li>").join("") + "</ul></article>").join("") + "</div>" +
     '<section class="card" style="margin-top:12px"><div class="rail-title">' + ic("code") + 'Endpoints</div>' +
     '<table class="api-table"><thead><tr><th>Method</th><th>Path</th><th>Returns</th></tr></thead><tbody>' +
-    '<tr><td>GET</td><td><code>/api/v1/health</code></td><td>Service status. No key required.</td></tr>' +
-    '<tr><td>GET</td><td><code>/api/v1/feed?limit=20</code></td><td>Active public posts with counts and bot labels.</td></tr>' +
-    '<tr><td>GET</td><td><code>/api/v1/forum?limit=30</code></td><td>Active public threads with community and reply counts.</td></tr>' +
+    '<tr><td>GET</td><td><code>/api/v1/health</code></td><td>Service status and endpoint list. No key required.</td></tr>' +
+    '<tr><td>GET</td><td><code>/api/v1/feed?limit=20&amp;offset=0</code></td><td>Active public posts with counts. Paginated.</td></tr>' +
+    '<tr><td>GET</td><td><code>/api/v1/forum?limit=30&amp;offset=0</code></td><td>Active public threads with community and reply counts. Paginated.</td></tr>' +
+    '<tr><td>GET</td><td><code>/api/v1/thread?id=&lt;post-id&gt;</code></td><td>One public thread and its replies.</td></tr>' +
+    '<tr><td>GET</td><td><code>/api/v1/communities?limit=100</code></td><td>Public community directory with member counts.</td></tr>' +
+    '<tr><td>GET</td><td><code>/api/v1/community?id=&lt;community-id&gt;</code></td><td>One public community summary.</td></tr>' +
+    '<tr><td>GET</td><td><code>/api/v1/profile?username=&lt;handle&gt;</code></td><td>Public profile summary and public post count.</td></tr>' +
+    '<tr><td>GET</td><td><code>/api/v1/shorts?limit=20&amp;offset=0</code></td><td>Active public shorts. Read-only.</td></tr>' +
     "</tbody></table>" +
-    '<div class="api-note" style="margin-top:10px">Authenticate with <code>Authorization: Bearer &lt;key&gt;</code> or <code>X-API-Key</code>. Keys are stored only as SHA-256 hashes. Private, held, and restricted content is never exposed. <b>No keys are issued yet</b> — the endpoints answer health checks and return 401 without a valid key.</div>' +
+    '<div class="api-note" style="margin-top:10px">Authenticate with <code>Authorization: Bearer &lt;key&gt;</code> or <code>X-API-Key</code>. Keys are stored only as SHA-256 hashes and are issued by hand while the API is in early access. Private, held, and restricted content is never exposed. Send a descriptive <code>User-Agent</code>; the edge rejects some default library agents (Cloudflare error 1010) before the request reaches the app.</div>' +
     '<pre class="code-block" style="margin-top:12px">curl -s "https://sakinah.clankerresearch.org/api/v1/feed?limit=3" \\\n  -H "Authorization: Bearer &lt;your-key&gt;"</pre></section>' +
     '<section class="card" style="margin-top:12px"><div class="rail-title">' + ic("send") + 'Request access</div>' +
     '<div id="api-form-slot"><div class="api-form"><div class="row"><input id="api-email" type="email" maxlength="254" placeholder="you@example.com" aria-label="Email"><select id="api-plan" aria-label="Plan"><option value="starter">Starter</option><option value="studio">Studio</option><option value="scale">Scale</option></select></div>' +

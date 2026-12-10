@@ -33,7 +33,6 @@ from urllib.parse import parse_qs, urlparse
 import ai
 import api
 import auth
-import bots
 import db
 import seed
 
@@ -418,7 +417,7 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             con.close()
 
-    # ---- paid API v1 (placeholder) ----
+    # ---- public API v1 (early access, read-only) ----
     def _v1(self, path):
         ip = self._client_ip()
         if not rate_ok("v1", ip, 60):
@@ -428,12 +427,14 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/v1/health":
             return self._send(200, {
                 "ok": True, "service": "sakinah-api", "version": "v1",
-                "billing": "paid-placeholder", "endpoints": ["feed", "forum"],
+                "status": "early-access",
+                "endpoints": ["feed", "forum", "thread", "communities",
+                              "community", "profile", "shorts"],
             }, extra={"Cache-Control": "no-store"})
         token = self._api_key()
         if not token:
             return self._send(401, {
-                "error": "paid API key required",
+                "error": "API key required",
                 "request_access": "/#api",
                 "plans": ["starter", "studio", "scale"],
             }, extra={"Cache-Control": "no-store"})
@@ -449,14 +450,41 @@ class Handler(BaseHTTPRequestHandler):
             except (TypeError, ValueError):
                 limit = 20
             limit = min(50, max(1, limit))
+            try:
+                offset = int((qs.get("offset") or ["0"])[0])
+            except (TypeError, ValueError):
+                offset = 0
+            offset = max(0, offset)
+            qid = (qs.get("id") or [""])[0]
+            qusername = (qs.get("username") or [""])[0]
             if path == "/api/v1/feed":
-                payload = api.v1_feed(con, limit)
+                payload = api.v1_feed(con, limit, offset)
             elif path == "/api/v1/forum":
-                payload = api.v1_forum(con, limit)
+                payload = api.v1_forum(con, limit, offset)
+            elif path == "/api/v1/thread":
+                payload = api.v1_thread(con, qid)
+                if payload is None:
+                    return self._send(404, {"error": "thread not found"},
+                                      extra={"Cache-Control": "no-store"})
+            elif path == "/api/v1/communities":
+                payload = api.v1_communities(con, limit, offset)
+            elif path == "/api/v1/community":
+                payload = api.v1_community(con, qid)
+                if payload is None:
+                    return self._send(404, {"error": "community not found"},
+                                      extra={"Cache-Control": "no-store"})
+            elif path == "/api/v1/profile":
+                payload = api.v1_profile(con, qid or None, qusername or None)
+                if payload is None:
+                    return self._send(404, {"error": "profile not found"},
+                                      extra={"Cache-Control": "no-store"})
+            elif path == "/api/v1/shorts":
+                payload = api.v1_shorts(con, limit, offset)
             else:
                 return self._send(404, {"error": "not found"},
                                   extra={"Cache-Control": "no-store"})
-            payload["meta"]["plan"] = key["plan"]
+            api.touch_key(con, key["id"])
+            payload.setdefault("meta", {})["plan"] = key["plan"]
             return self._send(200, payload, extra={"Cache-Control": "no-store"})
         finally:
             con.close()
@@ -521,8 +549,6 @@ def main():
     made = seed.seed_all()
     if made:
         print("seeded: " + ", ".join(made), flush=True)
-    if os.environ.get("SAKINAH_BOTS", "1") != "0":
-        bots.start_worker()
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     print("Sakinah server listening on 0.0.0.0:%d (www=%s, key=%s, db=%s)" % (
         PORT, WWW, "configured" if ai.OR_KEY else "MISSING", db.DB_PATH), flush=True)
