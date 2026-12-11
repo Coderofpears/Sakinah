@@ -182,6 +182,9 @@ button.rail-profile:hover{background:var(--soft-2)}
 .post-sub{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px;font-size:11.5px;color:var(--muted)}
 .post-state{flex:none}
 .post-text{margin-top:10px;font-size:15px;line-height:1.62;white-space:pre-wrap;overflow-wrap:anywhere;color:#21382b}
+.post-text a{color:var(--green-2);text-decoration:underline;text-underline-offset:2px}
+.post.fundraiser{border-color:#eadfbe;background:linear-gradient(160deg,#fffdf7,#fff 60%)}
+.post.fundraiser .post-text{font-size:14.5px}
 .post .note{margin-top:9px}
 .why{margin-top:7px;font-size:11.5px;color:var(--muted)}
 .why summary{cursor:pointer;font-weight:650;color:var(--green-2);display:inline-block;padding:2px 0}
@@ -374,6 +377,28 @@ button.rail-profile:hover{background:var(--soft-2)}
   .api-form .row select{flex-basis:100%}
   .msgs{max-height:none}
 }
+/* ---------- salah reminders in the feed ---------- */
+.salah-card{background:linear-gradient(155deg,#fbf7ea,#eef7f1 72%);border:1px solid #eadfbe;border-radius:var(--r);box-shadow:var(--shadow);padding:15px 17px}
+.salah-head{display:flex;align-items:center;gap:8px;color:#7a5a14}
+.salah-head .ic{width:18px;height:18px;color:#a87b1f}
+.salah-head b{font-family:var(--serif);font-size:17px;letter-spacing:-.2px;color:var(--green)}
+.salah-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin-top:11px}
+.salah-item{background:rgba(255,255,255,.7);border:1px solid #e6e0ca;border-radius:10px;padding:8px 7px;min-width:0}
+.salah-item b{display:block;font-size:12.5px;color:var(--green);line-height:1.25}
+.salah-item span{display:block;font-size:10.5px;color:var(--muted);margin-top:1px}
+.salah-item p{font-size:10.5px;color:var(--muted);line-height:1.4;margin-top:5px}
+.salah-note{font-size:11.5px;color:var(--muted);line-height:1.5;margin-top:9px}
+@media(max-width:700px){.salah-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.salah-item:last-child{grid-column:1/-1}}
+
+/* ---------- legal ---------- */
+.auth-legal{font-size:11.5px;color:var(--muted);line-height:1.55;margin-top:12px;text-align:center}
+.legal-doc{padding:4px 2px}
+.legal-doc h2{font-family:var(--serif);font-size:17px;color:var(--green);letter-spacing:-.2px;margin:19px 0 5px}
+.legal-doc p,.legal-doc li{font-size:13.5px;line-height:1.68;color:var(--ink)}
+.legal-doc ul{margin:5px 0 0;padding-left:21px}
+.legal-doc li{margin-bottom:3px}
+.legal-meta{font-size:12px;color:var(--muted);line-height:1.6;border-bottom:1px solid var(--line-2);padding-bottom:12px}
+
 /* ================= shorts viewer ================= */
 .shorts-wrap{position:fixed;inset:0;z-index:70;background:#0c1512;display:flex;flex-direction:column}
 .shorts-top{display:flex;align-items:center;gap:10px;padding:12px 14px;color:#e7f2ec}
@@ -390,6 +415,25 @@ button.rail-profile:hover{background:var(--soft-2)}
 .short-like .ic{width:17px;height:17px}
 .short-like.on{background:rgba(255,255,255,.92);color:#9d174d}
 .short-hint{margin-top:10px;opacity:.72;text-align:center}
+.short-comments{position:absolute;left:0;right:0;bottom:0;z-index:3;max-height:64%;display:flex;flex-direction:column;background:#0a1210;border-top:1px solid rgba(255,255,255,.18);border-radius:18px 18px 0 0;padding:13px 15px calc(13px + var(--safe-b));box-shadow:0 -18px 50px rgba(0,0,0,.35);color:#e7f2ec}
+.short-cm-head{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.2px;margin-bottom:7px}
+.short-cm-head .tiny{font-weight:400;opacity:.65}
+.short-cm-list{overflow:auto;max-height:34vh;padding-right:3px;overscroll-behavior:contain}
+.short-cm{display:flex;gap:8px;padding:8px 0;border-top:1px solid rgba(255,255,255,.1)}
+.short-cm:first-child{border-top:0}
+.short-cm .avatar{width:28px;height:28px;font-size:11px;background:rgba(255,255,255,.18)}
+.short-cm-body{min-width:0;font-size:12.5px;line-height:1.45}
+.short-cm-body b{font-size:12px;color:#fff}
+.short-cm-body .when{font-size:10.5px;opacity:.58;margin-left:6px}
+.short-cm-body div{color:#dbe9e1;margin-top:2px;overflow-wrap:anywhere}
+.short-cm-empty{font-size:12px;line-height:1.55;opacity:.7;padding:8px 0}
+.short-cm-form{display:flex;gap:7px;align-items:center;margin-top:8px}
+.short-cm-form input{min-height:38px;height:38px;border-radius:999px;background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);color:#fff;font-size:13px;padding:8px 13px}
+.short-cm-form input::placeholder{color:rgba(255,255,255,.55)}
+.short-cm-form .btn{min-height:38px;background:#fff;border-color:#fff;color:#0b3b2a;font-size:12px;padding:7px 12px}
+.short-cm-guest{font-size:12px;opacity:.78;margin-top:8px;line-height:1.5}
+.short-cm-note{font-size:10.5px;opacity:.62;line-height:1.4;margin-top:7px}
+.short-cm-close{margin-left:auto;background:transparent;border:0;color:#e7f2ec;padding:2px}
 .shorts-end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#e7f2ec;text-align:center;padding:24px}
 .shorts-end b{font-family:var(--serif);font-size:24px;letter-spacing:-.3px}
 .shorts-end .tiny{max-width:340px;line-height:1.55;opacity:.85}
@@ -498,6 +542,7 @@ button.rail-profile:hover{background:var(--soft-2)}
         <button class="btn primary" id="auth-submit" style="flex:1">Log in</button>
         <button class="btn ghost" id="auth-toggle" style="flex:1">Create account</button>
       </div>
+      <div class="auth-legal">By continuing, you agree to the <button type="button" class="link" data-go="terms">Terms of Service</button>.</div>
     </div>
   </div>
 </div>
@@ -508,7 +553,7 @@ button.rail-profile:hover{background:var(--soft-2)}
 <script>
 "use strict";
 // ================= config, state, helpers =================
-const VERSION = "Sakinah v4.0.0";
+const VERSION = "Sakinah v4.1.0";
 const AI = { on: false, reachable: false, status: null };
 const ATT_KEY = "sakinah_feed_seconds";
 const ATT = { seconds: Math.max(0, Number(sessionStorage.getItem(ATT_KEY) || 0) || 0) };
@@ -534,6 +579,7 @@ let S = {
 };
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const linkify = s => esc(s).replace(/\bhttps?:\/\/[^\s<]+/gi, url => '<a href="' + url + '" target="_blank" rel="noopener noreferrer nofollow">' + url + "</a>");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const fmtTime = iso => { try { return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso)); } catch { return String(iso || ""); } };
 const fmtClock = iso => { try { return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(iso)); } catch { return ""; } };
@@ -571,7 +617,7 @@ function requireMember(msg) {
 }
 function initials(name) { return (String(name || "?").trim()[0] || "?").toUpperCase(); }
 
-// ================= API layer (same-origin Pi backend) =================
+// ================= API layer (same-origin backend) =================
 async function apiFetch(path, params = {}, method = "POST") {
   const headers = { "Content-Type": "application/json" };
   if (S.token) headers.Authorization = "Bearer " + S.token;
@@ -603,7 +649,7 @@ async function aiCheck() {
       AI.reachable = true;
       if (j.ok && j.key_configured !== false) { AI.on = true; AI.status = j; }
     }
-  } catch { /* static host without the Pi proxy: degrade quietly */ }
+  } catch { /* static host without the backend proxy: degrade quietly */ }
 }
 
 // ================= auth =================
@@ -799,6 +845,7 @@ function renderChrome() {
   if (member) left += railLink("settings", "Settings", "gear");
   if (staff) left += railLink("moderation", "Moderation", "scales");
   left += railLink("api", "Developer API", "code");
+  left += railLink("terms", "Terms of Service", "shield");
   left += "</div>";
   if (!member) {
     left += '<div class="rail-cta"><b>Make it yours</b><p>Join to post, reply, save, follow, and message — with consent-based audiences and no attention traps.</p><button class="btn primary block" id="rail-join">Join Sakinah</button><button class="btn ghost block" id="rail-login" style="margin-top:7px">Log in</button></div>';
@@ -838,12 +885,15 @@ function renderView() {
     case "portal": return renderPortal();
     case "moderation": return renderModeration();
     case "settings": return renderSettings();
+    case "terms": return renderTerms();
     default: return renderFeed();
   }
 }
 function go(view) {
   if (!S.user && MEMBER_ONLY.has(view)) { openAuth("login", "Log in to open that part of Sakinah."); return; }
   if (view === "moderation" && !["moderator", "admin"].includes(S.profile?.role)) { toast("Moderation is for staff only.", true); return; }
+  const auth = $("#auth");
+  if (auth && !auth.hidden) closeAuth();
   S.view = view;
   if (view !== "community") S.commId = null;
   if (view !== "conversation") S.convId = null;
@@ -934,6 +984,26 @@ const MODE_DESC = {
   popular: "Ranked by genuine engagement only — likes and discussion. No controversy, no urgency signals.",
   branchout: "Public posts from people and communities outside your circle. Recommendation permission and audience rules always apply."
 };
+const SALAH_REMINDERS = {
+  title: "Salah reminders",
+  note: "Times vary by location. Your local mosque or prayer app has the exact times for today.",
+  prayers: [
+    { name: "Fajr", window: "Dawn", note: "Begin the day with intention before the feed begins." },
+    { name: "Dhuhr", window: "Midday", note: "Step away at the middle of the day. The scroll will wait." },
+    { name: "Asr", window: "Afternoon", note: "A pause in the afternoon resets more than it interrupts." },
+    { name: "Maghrib", window: "Sunset", note: "Put the phone down for a few minutes when the day closes." },
+    { name: "Isha", window: "Night", note: "End the day gently. Leave the feed unfinished if you need to." }
+  ]
+};
+function salahCardHtml() {
+  const s = SALAH_REMINDERS;
+  return '<section class="salah-card" aria-label="Salah reminders">' +
+    '<div class="salah-head">' + ic("moon") + '<b>' + esc(s.title) + '</b></div>' +
+    '<div class="salah-grid">' + s.prayers.map(p =>
+      '<div class="salah-item"><b>' + esc(p.name) + '</b><span>' + esc(p.window) + '</span><p>' + esc(p.note) + '</p></div>'
+    ).join("") + '</div>' +
+    '<div class="salah-note">' + esc(s.note) + '</div></section>';
+}
 function skeletonHtml(n) {
   let s = "";
   for (let i = 0; i < n; i++) s += '<div class="card skeleton"><div class="sk-head"><div class="sk-avatar"></div><div style="flex:1"><div class="sk-line w40"></div><div class="sk-line w70"></div></div></div><div class="sk-line"></div><div class="sk-line w90"></div></div>';
@@ -955,7 +1025,7 @@ function renderFeed() {
       '<div class="tiny muted composer-note">Audience is consent: public, connections, or only you. No boosted reach.</div></section>'
     : '<section class="card guest-banner"><div class="row"><span class="guest-mark">' + '<svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg>' + '</span><div style="min-width:0"><b>You are reading as a guest</b><div class="tiny muted">Public posts are open to everyone. Join to post, reply, save, and follow.</div></div></div><div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn primary" data-open-auth="signup">Join free</button><button class="btn ghost" data-open-auth="login">Log in</button></div></section>';
   $("#main").innerHTML = '<div class="view">' + composer +
-    '<div id="ev-slot"></div><div id="attention-slot">' + attentionCardHtml() + '</div>' +
+    '<div id="ev-slot"></div><div id="salah-slot">' + salahCardHtml() + '</div><div id="attention-slot">' + attentionCardHtml() + '</div>' +
     '<div class="feed-tabs" role="tablist" aria-label="Feed views">' + MODES.map(m => '<button class="' + (S.feedMode === m[0] ? "on" : "") + '" data-f="' + m[0] + '" role="tab" aria-selected="' + (S.feedMode === m[0]) + '">' + m[1] + "</button>").join("") + "</div>" +
     '<div class="tiny muted mode-desc">' + esc(MODE_DESC[S.feedMode] || "") + "</div>" +
     '<div id="feed-list" class="feed-list">' + skeletonHtml(2) + '<div id="feed-sentinel" class="feed-sentinel"></div></div></div>';
@@ -1065,13 +1135,14 @@ function postHtml(p) {
   const why = (p.why && p.why.length)
     ? '<details class="why"><summary>Why this post?</summary><div>' + esc(p.why.join(" · ")) + (typeof p.score === "number" ? " · score " + p.score : "") + "</div></details>"
     : "";
-  return '<article class="card post" data-post="' + p.id + '">' +
+  return '<article class="card post ' + (p.type === "fundraiser" ? "fundraiser" : "") + '" data-post="' + p.id + '">' +
     '<div class="post-head"><div class="avatar" style="background:' + esc(a.avatar_color || "#14532d") + '">' + esc(initials(a.display_name)) + '</div>' +
     '<div class="post-meta"><div class="post-name"><b>' + esc(a.display_name || "Member") + "</b>" + (a.is_bot ? '<span class="chip bot">bot</span>' : "") + '<span class="uname">@' + esc(a.username || "") + '</span></div>' +
     '<div class="post-sub"><span title="' + esc(fmtTime(p.created_at)) + '">' + esc(relTime(p.created_at)) + "</span><span>·</span>" +
+    (p.type === "fundraiser" ? '<span class="chip gold">Fundraising spotlight</span>' : "") +
     (p.community ? '<span class="chip rec">' + esc(((p.community.icon || "") + " " + p.community.name).trim()) + "</span>" : "") +
     '<span class="chip">' + esc(aud) + "</span></div></div></div>" +
-    '<div class="post-text">' + esc(p.text) + "</div>" + why +
+    '<div class="post-text">' + linkify(p.text) + "</div>" + why +
     '<div class="post-actions">' +
     '<button class="act like ' + (liked ? "on" : "") + '" data-like="' + p.id + '" aria-label="Like" aria-pressed="' + (liked ? "true" : "false") + '">' + ic("heart") + '<span data-likes>' + Number(p.likes || 0) + "</span></button>" +
     '<button class="act" data-cm="' + p.id + '" aria-label="Comments">' + ic("comment") + '<span data-cnt>' + Number(p.comments || 0) + "</span></button>" +
@@ -1166,18 +1237,23 @@ function renderShorts() {
   $("#sw-close").onclick = () => go("feed");
   const stage = $("#sw-stage");
   stage.addEventListener("click", e => {
+    const sc = e.target.closest("[data-sc]");
+    if (sc) { guard(() => toggleShortComments(sc.dataset.sc)); return; }
     const like = e.target.closest("[data-sl]");
     if (like) { toggleShortLike(like); return; }
     if (e.target.closest("[data-sw-back]")) go("feed");
   });
   let wheelBusy = false;
   stage.addEventListener("wheel", e => {
-    if (wheelBusy) return;
+    if (wheelBusy || e.target.closest(".short-comments")) return;
     if (e.deltaY > 24) { wheelBusy = true; shortsStep(1); setTimeout(() => { wheelBusy = false; }, 380); }
     else if (e.deltaY < -24) { wheelBusy = true; shortsStep(-1); setTimeout(() => { wheelBusy = false; }, 380); }
   }, { passive: true });
   let touchY = null;
-  stage.addEventListener("touchstart", e => { touchY = e.touches[0].clientY; }, { passive: true });
+  stage.addEventListener("touchstart", e => {
+    if (e.target.closest(".short-comments")) { touchY = null; return; }
+    touchY = e.touches[0].clientY;
+  }, { passive: true });
   stage.addEventListener("touchend", e => {
     if (touchY == null) return;
     const dy = touchY - e.changedTouches[0].clientY;
@@ -1228,8 +1304,68 @@ function shortCardHtml(s) {
     '<div style="min-width:0"><b class="small" style="display:block;line-height:1.3">' + esc(a.display_name || "Member") + "</b>" +
     '<div class="tiny" style="opacity:.8">@' + esc(a.username || "") + " · " + esc(relTime(s.created_at)) + "</div></div>" +
     '<span class="spacer"></span>' +
+    '<button class="short-like" data-sc="' + esc(s.id) + '" aria-label="Comments">' + ic("comment") + "<span data-scc>" + Number(s.comments || 0) + "</span></button>" +
     '<button class="short-like ' + (liked ? "on" : "") + '" data-sl="' + esc(s.id) + '" aria-pressed="' + (liked ? "true" : "false") + '" aria-label="Like">' + ic("heart") + "<span>" + Number(s.likes || 0) + "</span></button></div>" +
-    '<div class="short-hint tiny">Swipe up for the next short</div></div>';
+    '<div class="short-hint tiny">Swipe up for the next short. Comments are moderated.</div>' +
+    '<div class="short-comments" id="short-cs" hidden></div></div>';
+}
+
+function shortCmHtml(c) {
+  const a = c.author || {};
+  return '<div class="short-cm"><span class="avatar" style="background:' + esc(a.avatar_color || "#14532d") + '">' + esc(initials(a.display_name)) + '</span>' +
+    '<div class="short-cm-body"><b>' + esc(a.display_name || "Member") + '</b><span class="when">' + esc(relTime(c.created_at)) + '</span><div>' + esc(c.text) + '</div></div></div>';
+}
+
+function renderShortComments(panel, comments, shortId, card) {
+  const list = comments.length ? comments.map(shortCmHtml).join("") : '<div class="short-cm-empty">No comments yet. Keep it useful and gentle.</div>';
+  panel.innerHTML = '<div class="short-cm-head">' + ic("comment") + '<span>Comments</span><span class="tiny">moderated before publishing</span><button class="short-cm-close" data-scc-close aria-label="Close comments">' + ic("close") + '</button></div>' +
+    '<div class="short-cm-list">' + list + '</div>' +
+    (S.user
+      ? '<div class="short-cm-form"><input class="short-cm-input" maxlength="500" placeholder="Add a useful comment." aria-label="Add a comment"><button class="btn sm" data-scc-send>Post</button></div>'
+      : '<div class="short-cm-guest">Read the discussion as a guest. <button class="link" data-open-auth="login">Log in to comment.</button></div>') +
+    '<div class="short-cm-note">The same calm-by-design scan used on posts runs before a comment appears. If it is held, you will see the note.</div>';
+  panel.hidden = false;
+  panel.querySelector("[data-scc-close]").onclick = () => { panel.hidden = true; };
+  if (!S.user) return;
+  const input = panel.querySelector(".short-cm-input"), btn = panel.querySelector("[data-scc-send]");
+  const send = async () => {
+    const text = input.value.trim();
+    if (!text) return;
+    btn.disabled = true;
+    try {
+      const j = await api("short-comment", { short_id: shortId, text });
+      if (j.comment) {
+        const again = await api("short-comments", { short_id: shortId });
+        const cnt = card.querySelector("[data-scc]");
+        if (cnt) cnt.textContent = String((again.comments || []).length);
+        renderShortComments(panel, again.comments || [], shortId, card);
+        toast("Comment added.");
+      } else {
+        toast(j.note || "Comment held for review.", true);
+        btn.disabled = false;
+      }
+    } catch (e) { toast(e.message, true); btn.disabled = false; }
+  };
+  btn.onclick = () => guard(send);
+  input.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); guard(send); } };
+}
+
+async function toggleShortComments(shortId) {
+  const card = document.querySelector(".short-card");
+  if (!card || card.dataset.short !== shortId) return;
+  const panel = card.querySelector("#short-cs");
+  if (!panel) return;
+  if (!panel.hidden) { panel.hidden = true; return; }
+  panel.innerHTML = '<div class="short-cm-empty"><span class="spinner"></span> Loading comments.</div>';
+  panel.hidden = false;
+  try {
+    const j = await api("short-comments", { short_id: shortId });
+    renderShortComments(panel, j.comments || [], shortId, card);
+    const cnt = card.querySelector("[data-scc]");
+    if (cnt) cnt.textContent = String(j.count ?? (j.comments || []).length);
+  } catch (e) {
+    panel.innerHTML = '<div class="short-cm-empty">Comments unavailable: ' + esc(e.message) + '</div>';
+  }
 }
 
 function renderShortsStage() {
@@ -1509,7 +1645,7 @@ function renderApiPage() {
     '<div id="api-form-slot"><div class="api-form"><div class="row"><input id="api-email" type="email" maxlength="254" placeholder="you@example.com" aria-label="Email"><select id="api-plan" aria-label="Plan"><option value="starter">Starter</option><option value="studio">Studio</option><option value="scale">Scale</option></select></div>' +
     '<textarea id="api-use" rows="3" maxlength="600" placeholder="What would you build, and roughly what volume do you need?" aria-label="Use case"></textarea>' +
     '<div class="row"><span class="tiny muted">We reply by email. No automated billing.</span><span class="spacer"></span><button class="btn primary" id="api-send">Request access</button></div></div></div>' +
-    '<div class="tiny muted" style="margin-top:10px">Need a data export or a research partnership instead? Mention it in the use case; requests are stored on the Pi and reviewed by the maintainer.</div></section></div>';
+    '<div class="tiny muted" style="margin-top:10px">Need a data export or a research partnership instead? Mention it in the use case; requests are stored securely and reviewed by the maintainer.</div></section></div>';
   $("#api-send").onclick = () => guard(async () => {
     const email = ($("#api-email")?.value || "").trim();
     const plan = $("#api-plan")?.value || "starter";
@@ -1794,6 +1930,29 @@ async function modTab(tab) {
   }
 }
 
+// ================= terms of service =================
+function renderTerms() {
+  const box = $("#main");
+  if (!box) return;
+  box.innerHTML = '<div class="view"><div class="view-head"><div><h1>Terms of Service</h1><div class="sub">The agreement for using Sakinah. Plain language, no surprises.</div></div></div>' +
+    '<section class="card legal-doc"><div class="legal-meta"><b>Effective 9 December 2026.</b> These terms cover the Sakinah website, apps, and public API. By creating an account or using the service, you agree to them. If you do not agree, please do not use Sakinah.</div>' +
+    '<h2>1. The service</h2><p>Sakinah is a social space for calm, useful discussion. It is operated as an independent project. Features may change, and an early-access feature may be paused or removed.</p>' +
+    '<h2>2. Who may use it</h2><p>You must be old enough to form a binding agreement where you live, and at least 13 years old. If you use Sakinah for an organisation, you confirm you may accept these terms for it.</p>' +
+    '<h2>3. Your account</h2><p>Keep your login details private and give accurate information. You are responsible for activity under your account. Tell us promptly at <a href="mailto:legal@clankerresearch.org">legal@clankerresearch.org</a> if you believe it has been compromised.</p>' +
+    '<h2>4. Your content</h2><p>You keep ownership of what you post. You give Sakinah a non-exclusive, worldwide licence to host, store, reproduce, and display your content so the service can work: showing it to the audience you chose, backing it up, and reviewing it for moderation. This licence ends when the content is deleted, except for copies retained in backups for a reasonable period or where the law requires retention.</p><p>You confirm you have the rights to post what you upload, and that it does not violate another person\'s privacy, copyright, or other rights.</p>' +
+    '<h2>5. Consent-based audiences</h2><p>You choose whether a post is public, for connections, or only for you. Do not take content shared with a smaller audience and republish it more widely without permission.</p>' +
+    '<h2>6. Moderation and appeals</h2><p>Sakinah uses deterministic checks and, where available, an AI reviewer before publication. A held post pauses distribution; restricted posts stay out of recommendations; removed posts are hidden. A human reviews appeals. Moderation is not perfect, and it is not a substitute for emergency services or professional advice. Do not rely on Sakinah to contact emergency services.</p>' +
+    '<h2>7. Acceptable use</h2><p>Do not use Sakinah to:</p><ul><li>threaten, harass, defame, or expose private information about someone;</li><li>commit fraud, distribute malware, or run scams;</li><li>impersonate another person or misrepresent an affiliation;</li><li>scrape, overload, or probe the service without written permission;</li><li>break the law or encourage others to do so.</li></ul>' +
+    '<h2>8. Fundraising and third-party links</h2><p>Sakinah may show clearly labelled fundraising spotlights supplied by third parties such as LaunchGood. We do not process those donations and do not control the campaigns. Check the campaign page and the organisation behind it before giving. Links to other sites are provided for convenience; their terms and privacy practices apply.</p>' +
+    '<h2>9. Developer API</h2><p>The read-only API is in early access. Keys are issued by hand, may be rate-limited, and may be revoked for abuse or to protect the service. Do not resell access or use the API to build a competing product. API use is also subject to the licence included with the source.</p>' +
+    '<h2>10. Ending use</h2><p>You may stop using Sakinah at any time. We may suspend or end access if these terms are seriously or repeatedly broken, if required by law, or to protect other people and the service. Where it is reasonable, we will explain why.</p>' +
+    '<h2>11. Disclaimers</h2><p>Sakinah is provided "as is" and "as available". To the extent the law allows, we disclaim implied warranties of merchantability, fitness for a particular purpose, and non-infringement. We do not promise uninterrupted or error-free operation, or that content is accurate. Nothing in these terms limits rights you have under mandatory consumer law.</p>' +
+    '<h2>12. Limitation of liability</h2><p>To the extent the law allows, Sakinah is not liable for indirect, incidental, special, consequential, or punitive loss, or for lost data, profits, or goodwill arising from your use of the service. Our total liability for a claim relating to the service is limited to the greater of the amount you paid us in the twelve months before the claim (if any) or USD 50.</p>' +
+    '<h2>13. Changes</h2><p>We may update these terms. If a change is material, we will give reasonable notice on the service or by email before it takes effect. Continuing to use Sakinah after that means you accept the updated terms.</p>' +
+    '<h2>14. Contact</h2><p>Questions, notices, and legal requests: <a href="mailto:legal@clankerresearch.org">legal@clankerresearch.org</a>. This is also the address for copyright or privacy complaints.</p>' +
+    '<div class="row" style="margin-top:18px"><button class="btn ghost sm" data-go="feed">Back to the feed</button><span class="spacer"></span><span class="tiny muted">Sakinah v4.1.0</span></div></section></div>';
+}
+
 // ================= settings =================
 function attentionStatusText() {
   const m = Math.floor(ATT.seconds / 60), s = ATT.seconds % 60;
@@ -1822,7 +1981,10 @@ async function renderSettings() {
     '<div class="tiny muted" style="line-height:1.55">The guard tracks only time spent in the feed, pauses in background tabs, and resets per browser session. After 60 minutes each next page is deliberately delayed and cards arrive one at a time.</div></section>' +
     '<section class="card"><div class="rail-title">' + ic("shield") + "Moderation" + '</div><div class="tiny muted" style="line-height:1.6">Post decisions are graded by harm and benefit (N = H − 0.5·B). Held posts pause distribution; restricted posts stay out of recommendations; removed posts can be appealed from Your space. ' + (staff ? "As staff you also see the Moderation queue." : "Moderators are humans and their names are kept in the audit log.") + "</div>" +
     (staff ? '<div class="row" style="margin-top:9px"><button class="btn sm" data-go="moderation">Open moderation</button></div>' : "") + "</section>" +
-    '<section class="card"><div class="set-row"><span class="lbl">Build</span><span class="tiny muted" id="ver-line" title="Sakinah build">' + VERSION + " · Pi</span></div>" +
+    '<section class="card"><div class="rail-title">' + ic("shield") + "Terms & contact</div>" +
+    '<div class="tiny muted" style="line-height:1.6">The Terms of Service explain content ownership, consent-based audiences, moderation, and fundraising disclosures.</div>' +
+    '<div class="row" style="margin-top:9px;flex-wrap:wrap"><button class="btn sm" data-go="terms">Read the Terms of Service</button><a class="btn sm ghost" href="mailto:legal@clankerresearch.org">legal@clankerresearch.org</a></div></section>' +
+    '<section class="card"><div class="set-row"><span class="lbl">Build</span><span class="tiny muted" id="ver-line" title="Sakinah build">' + VERSION + "</span></div>" +
     '<div id="api-panel"></div></section></div>';
   $("#set-logout").onclick = () => {
     clearSession();

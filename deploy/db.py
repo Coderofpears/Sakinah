@@ -253,6 +253,24 @@ CREATE TABLE IF NOT EXISTS short_likes (
 );
 CREATE INDEX IF NOT EXISTS ix_short_likes_user ON short_likes(user_id);
 CREATE INDEX IF NOT EXISTS ix_short_likes_short ON short_likes(short_id);
+
+/* Moderated replies on a short. The deterministic scanner runs before the
+   row is stored: active comments are visible, held/restricted/removed ones
+   are not. Keeping this separate from post comments means a short can never
+   leak a reply into the forum or the feed. */
+CREATE TABLE IF NOT EXISTS short_comments (
+  id               TEXT PRIMARY KEY,
+  short_id         TEXT NOT NULL,
+  author_id        TEXT NOT NULL,
+  text             TEXT NOT NULL,
+  moderation_state TEXT NOT NULL DEFAULT 'active',
+  moderation_note  TEXT NOT NULL DEFAULT '',
+  created_at       TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_short_comments_short
+  ON short_comments(short_id, moderation_state, created_at);
+CREATE INDEX IF NOT EXISTS ix_short_comments_author
+  ON short_comments(author_id);
 """
 
 

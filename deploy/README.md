@@ -4,12 +4,14 @@
 
 - **Public URL: https://sakinah.clankerresearch.org** (HTTPS, Cloudflare
   Universal SSL, HTTP/2).
-- **Current release: Sakinah v4.0.0 · Pi-native** — one self-contained
-  frontend, stdlib Python backend, local SQLite, forum, user-posted shorts, and
+- **Current release: Sakinah v4.1.0 - Pi-native** - one self-contained
+  frontend, stdlib Python backend, local SQLite, forum, user-posted shorts with
+  moderated comments, salah reminders in the feed, a Terms of Service view, and
   a real read-only API (`/api/v1`) behind hand-issued keys. The platform is
-  seeded vast and neutral: 108 communities, 1,150 posts, 53 member profiles,
-  and 26 shorts. The product ships **without bots**; a separate demo service
-  (its own repository) drives gentle engagement through the public API.
+  seeded vast and neutral: 108 communities, 1,150+ posts, 53 member profiles,
+  and 26 shorts. The product ships **without bots**; separate demo services
+  (their own repository) drive gentle engagement and an occasional LaunchGood
+  fundraising spotlight through the public API.
 - **App server: Raspberry Pi `PiAgent` (10.0.0.227), port 8080** — Python
   3.13.5, systemd unit `sakinah.service` (**enabled**, **active**, boot-tested).
 - **Tunnel: Cloudflare Tunnel `sakinah`**, ID
@@ -517,23 +519,87 @@ dependency. The legacy-bot retirement took a consistent backup first
       unit, and `www/index.html` are byte-identical to `deploy/` (see
       `pi/README.md`), and `bots.py` is gone from the snapshot.
 
+## Verification record - 2026-12-10, v4.1.0
+
+Deployment was in-place: no DB reset, no new product dependency, and a
+consistent backup at `data/sakinah.db.pre-v41-20261209-232623` before the
+schema change.
+
+- [x] Three files uploaded (`api.py`, `db.py`, `www/index.html`); `sha256sum`
+      on the Pi matched the local hashes:
+      `api.py d7ddc68f...f14a` (67,080 bytes),
+      `db.py ebccb6b1...f2f4` (12,706 bytes),
+      `www/index.html 8cfec62e...00e0` (162,340 bytes). `py_compile` passed on
+      the Pi before the restart.
+- [x] `sakinah.service` restarted cleanly on 2026-12-10; the journal shows
+      `Sakinah server listening on 0.0.0.0:8080`. The new
+      `short_comments` table and both indexes exist; `PRAGMA integrity_check`
+      returned `ok`.
+- [x] Live HTML is byte-identical to `deploy/www/index.html` (SHA-256
+      `8cfec62e...00e0`, 162,340 bytes). The served page contains
+      **Salah reminders** and **Terms of Service**; the strings ` Pi`,
+      `Pi `, "Raspberry", and "Pi-native" are absent from the production
+      frontend. (The deployment runbook necessarily still names the hardware.)
+- [x] Feed contract: `POST /api/feed` returns 5 `salah.prayers` and the
+      timezone-honest note; `/api/v1/feed` carries the same object.
+- [x] Shorts comments: `POST /api/short-comments` is public for reads;
+      `POST /api/short-comment` is 401 for guests and member-only for writes;
+      benign text is `allow` and appears immediately, harmful text is held and
+      never appears in the public list. Counts are exposed as
+      `short.comments`, and no `moderation_*` key leaks into a public payload.
+      A live browser pass as **Demo Human 1** posted one benign comment, saw
+      the panel count change to 1, and the comment rendered with the demo
+      label; it is the one `short_comments` row in the count below.
+- [x] Terms of Service is reachable from the auth dialog, the desktop rail,
+      and Settings; the document names `legal@clankerresearch.org`, content
+      ownership, consent-based audiences, moderation/appeals, the early-access
+      API, and the LaunchGood fundraising disclosure.
+- [x] Local suites pass: `_test_seed.py`, `_test_api.py` (including the new
+      comment and salah probes), and `_test_http.py` (guest gates, Public
+      `short-comments`, and the Terms/salah/Pi-free page checks).
+- [x] Owner demo labels: `amina`, `zainab`, `aisha`, and `fatima` now display
+      as exactly **Demo Human 1**, **Demo Human 2**, **Demo Human 3**, and
+      **Demo Human 4**. `/api/me` for `amina` returns that display name, role
+      `member`, and `is_bot: false`. The seeded moderator (`hassan`) and owner
+      (`omar`) accounts were left named; the separate demo-service accounts are
+      untouched.
+- [x] Separate LaunchGood spotlight service deployed at
+      `/home/user/sakinah-bots/`, unit `sakinah-launchgood` **enabled** and
+      **active**, credentials and account secret `600`. It created the
+      clearly-labelled **LaunchGood Spotlight** account, published one
+      `type: "fundraiser"` post with a live campaign link, and the feed
+      payload shows the type and the account name. The post text says Sakinah
+      does not process donations. It is not part of the product repo. A live
+      browser pass confirmed the gold **Fundraising spotlight** chip, the
+      linkified campaign URL, and the disclosure line in the rendered post.
+- [x] Database at verification: users/profiles 66 (53 seed members + 6 owner
+      demo humans + 6 demo-service humans + the LaunchGood spotlight; 0
+      `is_bot`), posts 1,192 (1 fundraiser), shorts 26, `short_comments` 1,
+      likes 1,128, comments 383, bookmarks 325, follows 250, memberships 477,
+      `api_keys` 0, `bot_log` 0, `PRAGMA integrity_check` = ok. Engagement
+      counts move while the demo service runs; the structural counts are the
+      meaningful ones.
+- [x] `pi/` refreshed from the live files; `api.py`, `db.py`, and
+      `www/index.html` are byte-identical to `deploy/` (see `pi/README.md`).
+
 ## App actions (frontend contract)
 
 `POST /api/<action>` where action is one of:
 `appeal-file, apirequest, bookmark, comment, comments, communities, community,
 conversations, events, feed, follow, forum, join, knowledge, like, me, messages,
 mycases, myposts, post, profile-update, read-messages, report, send-message,
-short-like, short-post, short-view, shorts, start-conversation, thread`.
+short-comment, short-comments, short-like, short-post, short-view, shorts,
+start-conversation, thread`.
 
 `POST /api/mod/<action>`: `appeals, queue, decide, appeal-decide, audit`
 (the last two are admin-only).
 
 Public (no session) actions are `feed, forum, thread, communities, community,
-knowledge, events, comments, apirequest, shorts`. Every other action — including
-`short-post`, `short-like`, and `short-view` — is gated and returns 401 for a
-guest.
+knowledge, events, comments, apirequest, shorts, short-comments`. Every other
+action - including `short-post`, `short-like`, `short-view`, and
+`short-comment` - is gated and returns 401 for a guest.
 
-Feed contract: page size 6, request `pass` + `seen` keys
+Feed contract: page size 8, request `pass` + `seen` keys
 `pass + ":" + id`; response carries `total`, `offset`, `next_offset`,
 `has_more`. Held and removed posts are excluded; restricted posts are excluded
 from recommendation surfaces. Public payloads never include
@@ -553,7 +619,15 @@ The vast seed creates 53 display-only members whose password hashes are locked
 (no seed account can log in), 108 communities, 1,150 posts, 26 shorts, and
 neutral engagement. Create a real account through Sign up. Demo engagement for
 a test deployment can be produced by the separate `Sakinah-Bots` service, which
-signs up ordinary accounts through the public API — see its README.
+signs up ordinary accounts through the public API - see its README.
+
+The six owner demo accounts are:
+`amina`, `zainab`, `aisha`, and `fatima` display as **Demo Human 1** through
+**Demo Human 4**; `hassan` is the seeded moderator and `omar` is the owner
+account, so both keep their names. The six `@bots.sakinah.invalid` accounts
+belong to the separate demo service, not to these owner demos. The LaunchGood
+spotlight is a seventh, clearly-labelled service account
+(`launchgood_spotlight`), not a product account.
 
 ## Troubleshooting
 

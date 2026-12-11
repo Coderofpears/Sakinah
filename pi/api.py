@@ -23,7 +23,8 @@ import moderation as mod
 from db import jlist, new_id, now_iso
 
 PUBLIC_ACTIONS = {"feed", "forum", "thread", "communities", "community",
-                  "knowledge", "events", "comments", "apirequest", "shorts"}
+                  "knowledge", "events", "comments", "apirequest", "shorts",
+                  "short-comments"}
 MOD_ROLES = ("moderator", "admin")
 
 _URGENT = re.compile(r"must share|shocking|before.*deleted|urgent", re.I)
@@ -33,7 +34,37 @@ _EMAIL_RE = re.compile(r"^\S+@\S+\.\S+$")
 # "no more shorts" end state. Palettes match the seeded gradient set.
 SHORTS_PAGE = 20
 SHORTS_MAX_CHARS = 300
+SHORTS_MAX_COMMENT = 500
 SHORTS_PALETTES = 26
+
+# A calm, location-neutral reminder. Exact prayer times depend on place and
+# season, so the product does not invent them; it offers the daily rhythm and
+# points people to their local mosque or prayer app for the clock.
+SALAH_REMINDERS = (
+    {"key": "fajr", "name": "Fajr", "window": "Dawn",
+     "note": "Begin the day with intention before the feed begins."},
+    {"key": "dhuhr", "name": "Dhuhr", "window": "Midday",
+     "note": "Step away at the middle of the day. The scroll will wait."},
+    {"key": "asr", "name": "Asr", "window": "Afternoon",
+     "note": "A pause in the afternoon resets more than it interrupts."},
+    {"key": "maghrib", "name": "Maghrib", "window": "Sunset",
+     "note": "Put the phone down for a few minutes when the day closes."},
+    {"key": "isha", "name": "Isha", "window": "Night",
+     "note": "End the day gently. Leave the feed unfinished if you need to."},
+)
+
+
+def salah_reminders():
+    """The reminder card the feed and the public API both carry.
+
+    Deliberately times-free: a wrong clock is worse than no clock.
+    """
+    return {
+        "title": "Salah reminders",
+        "note": "Times vary by location. Your local mosque or prayer app has "
+                "the exact times for today.",
+        "prayers": [dict(p) for p in SALAH_REMINDERS],
+    }
 
 
 def _err(message, code=400):
@@ -376,6 +407,7 @@ def act_feed(con, body, user_id):
         "posts": page, "total": len(all_posts), "offset": offset,
         "next_offset": offset + len(page),
         "has_more": offset + len(page) < len(all_posts),
+        "salah": salah_reminders(),
     }
 
 
@@ -1108,6 +1140,7 @@ def _short_pub(s, profiles, viewer_id, viewer_likes):
         "views": s["views"], "created_at": s["created_at"],
         "author": _mini_profile(author),
         "likes": s["like_count"],
+        "comments": s.get("comment_count", 0),
         "liked_by_me": s["id"] in viewer_likes,
     }
 
@@ -1123,6 +1156,18 @@ def visible_short(s, viewer_id):
     return s["author_id"] == viewer_id
 
 
+def can_view_short(s, viewer_id):
+    """Visibility for one short, matching the paging pool.
+
+    Held shorts are visible only to their author; removed shorts never.
+    """
+    if s["moderation_state"] == "removed":
+        return False
+    if s["moderation_state"] == "held" and s["author_id"] != viewer_id:
+        return False
+    return visible_short(s, viewer_id)
+
+
 def act_shorts(con, body, user_id):
     """Page the shorts two dozen at a time, then stop.
 
@@ -1135,10 +1180,14 @@ def act_shorts(con, body, user_id):
                                  SHORTS_PAGE)))
     rows = [dict(r) for r in con.execute(
         "SELECT s.*, "
-        "  COALESCE(l.n, 0) AS like_count "
+        "  COALESCE(l.n, 0) AS like_count, "
+        "  COALESCE(c.n, 0) AS comment_count "
         "FROM shorts s "
         "LEFT JOIN (SELECT short_id, COUNT(*) AS n FROM short_likes "
         "           GROUP BY short_id) l ON l.short_id = s.id "
+        "LEFT JOIN (SELECT short_id, COUNT(*) AS n FROM short_comments "
+        "           WHERE moderation_state = 'active' "
+        "           GROUP BY short_id) c ON c.short_id = s.id "
         "ORDER BY s.created_at DESC").fetchall()]
     profiles = {r["id"]: dict(r) for r in con.execute(
         "SELECT * FROM profiles").fetchall()}
@@ -1148,9 +1197,7 @@ def act_shorts(con, body, user_id):
             "SELECT short_id FROM short_likes WHERE user_id = ?",
             (user_id,)).fetchall()}
 
-    pool = [s for s in rows
-            if (s["moderation_state"] != "held" and visible_short(s, user_id))
-            or s["author_id"] == user_id]
+    pool = [s for s in rows if can_view_short(s, user_id)]
     page = pool[offset:offset + limit]
     out = [_short_pub(s, profiles, user_id, viewer_likes) for s in page]
     reached_end = offset + len(page) >= len(pool)
@@ -1240,11 +1287,91 @@ def act_short_view(con, body, user_id):
     if not row:
         return _err("short not found", 404)
     s = dict(row)
-    if not visible_short(s, user_id):
+    if not can_view_short(s, user_id):
         return _err("short not found", 404)
     con.execute("UPDATE shorts SET views = views + 1 WHERE id = ?", (short_id,))
     con.commit()
     return _ok(views=s["views"] + 1)
+
+
+def _short_comments_payload(con, short_id):
+    rows = [dict(r) for r in con.execute(
+        "SELECT * FROM short_comments WHERE short_id = ? "
+        "AND moderation_state = 'active' ORDER BY created_at ASC LIMIT 100",
+        (short_id,)).fetchall()]
+    profiles = {r["id"]: dict(r) for r in con.execute(
+        "SELECT * FROM profiles").fetchall()}
+    return [{
+        "id": c["id"], "text": c["text"], "created_at": c["created_at"],
+        "author": _mini_profile(profiles.get(c["author_id"])),
+    } for c in rows]
+
+
+def act_short_comments(con, body, user_id):
+    """Read the moderated comments on one visible short."""
+    short_id = str(body.get("short_id") or "")
+    row = con.execute("SELECT * FROM shorts WHERE id = ?",
+                      (short_id,)).fetchone()
+    if not row:
+        return _err("short not found", 404)
+    s = dict(row)
+    if not can_view_short(s, user_id):
+        return _err("short not found", 404)
+    comments = _short_comments_payload(con, short_id)
+    return 200, {"comments": comments, "count": len(comments),
+                 "moderated": True}
+
+
+def act_short_comment(con, body, user_id):
+    """Add a moderated comment to a short.
+
+    The deterministic scanner runs before storage. Only an "allow" comment is
+    visible immediately; held and removed comments stay out of the public
+    payload and the author gets the same note a post author would get.
+    """
+    short_id = str(body.get("short_id") or "")
+    text = str(body.get("text") or "").strip()
+    if not short_id or not text:
+        return _err("short_id and text required")
+    if len(text) > SHORTS_MAX_COMMENT:
+        return _err("comment too long (max %d characters)"
+                    % SHORTS_MAX_COMMENT)
+    row = con.execute("SELECT * FROM shorts WHERE id = ?",
+                      (short_id,)).fetchone()
+    if not row:
+        return _err("short not found", 404)
+    s = dict(row)
+    if not can_view_short(s, user_id):
+        return _err("short not found", 404)
+    person = con.execute("SELECT is_bot FROM profiles WHERE id = ?",
+                         (user_id,)).fetchone()
+    if not person or person["is_bot"]:
+        return _err("comments are for members, not automated accounts", 403)
+
+    scan = mod.scan_post(text)
+    decision = scan["decision"]
+    state, note = mod.state_and_note(decision)
+    comment_id = new_id()
+    con.execute(
+        "INSERT INTO short_comments (id, short_id, author_id, text, "
+        "moderation_state, moderation_note, created_at) "
+        "VALUES (?,?,?,?,?,?,?)",
+        (comment_id, short_id, user_id, text, state, note, now_iso()),
+    )
+    if decision != "allow":
+        detail = ", ".join(sig["label"] for sig in scan["signals"]) or "none"
+        mod.record_audit(con, None, "algorithm",
+                         "short_comment_scan_" + decision, detail)
+    con.commit()
+
+    author = con.execute("SELECT * FROM profiles WHERE id = ?",
+                         (user_id,)).fetchone()
+    public = None
+    if state == "active":
+        public = {"id": comment_id, "text": text, "created_at": now_iso(),
+                  "author": _mini_profile(dict(author)) if author else None}
+    return _ok(comment=public, decision=decision, note=note,
+               signals=[sig["label"] for sig in scan["signals"]])
 
 
 ACTIONS = {
@@ -1261,6 +1388,7 @@ ACTIONS = {
     "events": act_events,
     "shorts": act_shorts, "short-post": act_short_post,
     "short-like": act_short_like, "short-view": act_short_view,
+    "short-comments": act_short_comments, "short-comment": act_short_comment,
 }
 
 MOD_ACTIONS = {
@@ -1346,7 +1474,8 @@ def v1_feed(con, limit=20, offset=0):
     data = [_v1_post(p, profiles, communities)
             for p in feed[offset:offset + limit]]
     return {"version": "v1", "data": data,
-            "meta": _v1_meta(feed, limit, offset)}
+            "meta": _v1_meta(feed, limit, offset),
+            "salah": salah_reminders()}
 
 
 def v1_forum(con, limit=30, offset=0):
@@ -1474,9 +1603,13 @@ def v1_profile(con, user_id=None, username=None):
 def v1_shorts(con, limit=20, offset=0):
     """Active public shorts, newest first. Read-only."""
     rows = [dict(r) for r in con.execute(
-        "SELECT s.*, COALESCE(l.n, 0) AS like_count FROM shorts s "
+        "SELECT s.*, COALESCE(l.n, 0) AS like_count, "
+        "  COALESCE(c.n, 0) AS comment_count FROM shorts s "
         "LEFT JOIN (SELECT short_id, COUNT(*) AS n FROM short_likes "
         "GROUP BY short_id) l ON l.short_id = s.id "
+        "LEFT JOIN (SELECT short_id, COUNT(*) AS n FROM short_comments "
+        "           WHERE moderation_state = 'active' GROUP BY short_id) c "
+        "  ON c.short_id = s.id "
         "WHERE s.moderation_state = 'active' AND s.audience = 'public' "
         "ORDER BY s.created_at DESC").fetchall()]
     profiles = {r["id"]: dict(r) for r in con.execute(
@@ -1485,7 +1618,7 @@ def v1_shorts(con, limit=20, offset=0):
         "id": s["id"], "text": s["text"], "palette": s["palette"],
         "views": s["views"], "created_at": s["created_at"],
         "author": _v1_author(profiles, s["author_id"]),
-        "likes": s["like_count"],
+        "likes": s["like_count"], "comments": s["comment_count"],
     } for s in rows[offset:offset + limit]]
     return {"version": "v1", "data": data,
             "meta": _v1_meta(rows, limit, offset)}
