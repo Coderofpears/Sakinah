@@ -51,6 +51,7 @@ DUMMY_HASH = auth.hash_password("sakinah-timing-equalizer")
 CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; "
        "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
        "connect-src 'self'; font-src 'self'; base-uri 'none'; "
+       "frame-src 'self' https://www.youtube-nocookie.com; "
        "form-action 'self'; frame-ancestors 'none'")
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
@@ -205,6 +206,13 @@ class Handler(BaseHTTPRequestHandler):
             }, extra=self._cors())
         if path.startswith("/ai/"):
             return self._send(404, {"error": "not found"}, extra=self._cors())
+        if path == "/api/ingest/health":
+            return self._send(200, {
+                "ok": True, "service": "sakinah-ingest",
+                "endpoint": "POST /api/ingest/items",
+                "auth": "Authorization: Bearer <ingest-key> or X-API-Key",
+                "max_items_per_request": api.INGEST_MAX_ITEMS,
+            }, extra={"Cache-Control": "no-store"})
         if path == "/api/v1" or path.startswith("/api/v1/"):
             return self._v1(path)
         if path.startswith("/api/"):
@@ -270,6 +278,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/logout":
             return self._logout(ip)
 
+        if path == "/api/ingest/items":
+            return self._ingest_items(ip)
         if path.startswith("/api/mod/"):
             return self._mod_action(path[len("/api/mod/"):], ip)
         if path.startswith("/api/v1"):
@@ -417,6 +427,28 @@ class Handler(BaseHTTPRequestHandler):
                 action, body, user_id, role,
                 display_name["display_name"] if display_name else "mod", con)
             return self._send(code, payload)
+        finally:
+            con.close()
+
+    # ---- ingest (write-only, dedicated ingest keys) ----
+    def _ingest_items(self, ip):
+        if not rate_ok("ingest", ip, 60):
+            return self._send(429, {"error": "rate limit exceeded — please slow down"},
+                              extra={"Cache-Control": "no-store"})
+        body = self._json_body()
+        if body is None:
+            return self._send(400, {"error": "invalid JSON"},
+                              extra={"Cache-Control": "no-store"})
+        con = db.connect()
+        try:
+            key = api.validate_ingest_key(con, self._api_key())
+            if not key:
+                return self._send(401, {"error": "invalid or inactive ingest key"},
+                                  extra={"Cache-Control": "no-store"})
+            code, payload = api.ingest_items(con, body, key)
+            api.touch_ingest_key(con, key["id"])
+            return self._send(code, payload,
+                              extra={"Cache-Control": "no-store"})
         finally:
             con.close()
 

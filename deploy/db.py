@@ -87,6 +87,7 @@ CREATE TABLE IF NOT EXISTS posts (
   audience         TEXT NOT NULL DEFAULT 'public',
   custom_to        TEXT NOT NULL DEFAULT '[]',
   recommend        INTEGER NOT NULL DEFAULT 1,
+  media_url        TEXT NOT NULL DEFAULT '',
   community_id     TEXT,
   moderation_state TEXT NOT NULL DEFAULT 'active',
   moderation_note  TEXT NOT NULL DEFAULT '',
@@ -222,6 +223,25 @@ CREATE TABLE IF NOT EXISTS api_requests (
 );
 CREATE INDEX IF NOT EXISTS ix_api_requests_email ON api_requests(email, created_at DESC);
 
+/* Ingest: write-only keys for the curated-content pipeline (hashed), and an
+   idempotency log so re-uploading the same scrape never duplicates rows. */
+CREATE TABLE IF NOT EXISTS ingest_keys (
+  id           TEXT PRIMARY KEY,
+  name         TEXT NOT NULL DEFAULT '',
+  key_hash     TEXT UNIQUE NOT NULL,
+  active       INTEGER NOT NULL DEFAULT 1,
+  created_at   TEXT NOT NULL,
+  last_used_at TEXT
+);
+CREATE TABLE IF NOT EXISTS ingest_items (
+  external_id     TEXT PRIMARY KEY,
+  origin_platform TEXT NOT NULL DEFAULT '',
+  kind            TEXT NOT NULL DEFAULT 'post',
+  ref_id          TEXT NOT NULL,
+  created_at      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_ingest_items_ref ON ingest_items(ref_id);
+
 /* Bot bookkeeping: one row per curated bot item that has been published. */
 CREATE TABLE IF NOT EXISTS bot_log (
   slug      TEXT PRIMARY KEY,
@@ -330,6 +350,7 @@ def migrate():
         ensure_column(con, "profiles", "is_bot", "INTEGER NOT NULL DEFAULT 0")
         ensure_column(con, "profiles", "default_audience",
                       "TEXT NOT NULL DEFAULT 'public'")
+        ensure_column(con, "posts", "media_url", "TEXT NOT NULL DEFAULT ''")
         con.commit()
     finally:
         con.close()
@@ -346,6 +367,8 @@ def init():
                           "INTEGER NOT NULL DEFAULT 0")
             ensure_column(con, "profiles", "default_audience",
                           "TEXT NOT NULL DEFAULT 'public'")
+            ensure_column(con, "posts", "media_url",
+                          "TEXT NOT NULL DEFAULT ''")
             con.commit()
         finally:
             con.close()

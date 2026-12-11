@@ -4,7 +4,7 @@
 
 - **Public URL: https://sakinah.clankerresearch.org** (HTTPS, Cloudflare
   Universal SSL, HTTP/2).
-- **Current release: Sakinah v4.3.0 - Pi-native** - one self-contained
+- **Current release: Sakinah v4.4.0 - Pi-native** - one self-contained
   frontend, stdlib Python backend, local SQLite, forum, user-posted shorts with
   moderated comments, salah reminders published by the **Salah Reminders**
   account (`@salah`) instead of a pinned card, public search across posts,
@@ -12,7 +12,9 @@
   one-click hackathon judge demo accounts (**Demo Human 1**–**4**) with real
   posts and shorts, expanded Settings (profile and default audience, password
   change, session management, JSON data export, password-confirmed delete
-  account), and a completely free, waitlisted read-only API (`/api/v1`). The
+  account), a completely free, waitlisted read-only API (`/api/v1`), and a
+  write-only ingest API (`POST /api/ingest/items`) that lands curated
+  scrapes as moderated Curated Feed posts, video embeds, and shorts. The
   platform is seeded vast and neutral: 108 communities, 1,150+ posts, 53 member
   profiles, and 26 shorts (30 live with the judge demos). The product ships
   **without bots**; separate demo services (their own repository) drive gentle
@@ -90,6 +92,7 @@ db.py                       schema, connections, helpers
 moderation.py               deterministic detectors, cases, audit
 ai.py                       OpenRouter chain, deadlines, fail-safe
 api_keys.py                 issue / list / revoke /api/v1 keys (CLI)
+ingest_keys.py              issue / list / revoke ingest keys (CLI)
 seed.py                     seed runner (vast seed, idempotent)
 seed_vast.py                vast neutral seed: members, communities, posts,
                             shorts, engagement (deterministic ids), no bots
@@ -310,6 +313,33 @@ card.
   only-me, held, restricted, and removed content is never included, and no
   `moderation_*` field ever appears.
 - The Developer API page still collects waitlist requests into `api_requests`.
+
+## Ingest API (write-only)
+
+Curated scrapes land in the product through `POST /api/ingest/items`,
+authenticated by a dedicated ingest key (separate from read-only `/api/v1`
+keys). `GET /api/ingest/health` is public.
+
+- Auth: `Authorization: Bearer <key>` or `X-API-Key: <key>`. Keys are random
+  `sk-ingest-...` strings; SQLite stores only SHA-256 hashes. Issue, list,
+  and revoke with `python3 ingest_keys.py ...`. Missing or revoked keys
+  return 401.
+- Body: `{"items": [...]}` (max 50 per request; 64 KB body cap). Each item:
+  `id` (external, for dedupe), `origin_platform`, `kind`
+  (`post` | `video` | `short`), `title`, `body`, `media_url` (videos),
+  `author_name`, optional `community` (name). The response carries
+  `accepted` / `held` / `duplicates` / `errors` counts.
+- Items are authored by the locked **Curated Feed** service account
+  (`@curated`, created at first use) with a `Source: <platform> · <author>`
+  footer. The deterministic moderation scan runs first; held/restricted
+  rows are stored but never distributed. Re-uploading an external id is a
+  counted duplicate, never a second row (`ingest_items` table).
+- `video` posts carry `media_url`; the frontend embeds YouTube-nocookie
+  iframes (CSP `frame-src` scoped to that host). `short` items become text
+  shorts (≤300 chars, palette derived from the external id).
+- Rate limit: 60/min per client IP. The reference client is
+  `sakinah_colab_curator.ipynb` (repo root), which grades scrapes with the
+  Barakah Score before uploading.
 
 ## AI behaviour and limits
 
@@ -720,6 +750,47 @@ The only schema change is the `profiles.default_audience` column (forward-only
       unit, and `www/index.html` are byte-identical to `deploy/` (see
       `pi/README.md`). `demo_content.py` stays a deploy-side helper, not part
       of the running service.
+
+## Verification record - 2026-12-11, v4.4.0
+
+Deployment was in-place: no DB reset, no new product dependency, and a
+consistent backup at `data/sakinah.db.pre-v44-20261211` before the restart.
+Schema additions are forward-only: `ingest_keys` + `ingest_items` tables and
+`posts.media_url` (`ensure_column` in `db.init()` / `db.migrate()`). The
+`@curated` ingest account is created lazily at first ingest (like `@salah`).
+
+- [x] Five files uploaded (`api.py`, `server.py`, `db.py`, `ingest_keys.py`,
+      `www/index.html`); `sha256sum` on the Pi matched all five local hashes
+      before the restart: `api.py 577f986c...737d36f` (88,269 bytes),
+      `server.py 06fa5f50...95467e` (24,690), `db.py 20c3dbb7...226cbd`
+      (13,937), `ingest_keys.py 668c6147...5fe0d90` (3,459),
+      `www/index.html ff421545...89872` (186,660). `py_compile` passed on the
+      Pi; `sakinah.service` restarted cleanly and is **active**.
+- [x] Ingest verified locally: `_test_api.py` probes the batch path (benign
+      post/video/short accepted, doxxing held, empty item errored,
+      duplicate external id deduped, video `media_url` stored);
+      `_test_http.py` proves the wire contract (no key → 401, key → accepted,
+      repeat → `duplicates: 1`, public health endpoint).
+- [x] Ingest verified live over HTTPS: `GET /api/ingest/health` returns
+      `sakinah-ingest`; unauthenticated ingest returns 401; one benign probe
+      item with the `colab-curator` key returned `accepted: 1` under the
+      Curated Feed account, and an immediate repeat returned
+      `duplicates: 1`. One ingest key was issued on the Pi
+      (`ingest_keys.py issue --name colab-curator`); only its hash is stored.
+- [x] Video embeds: `video` posts render a lazy YouTube-nocookie iframe
+      (allowlist regex in `postHtml`); the CSP gains a scoped
+      `frame-src https://www.youtube-nocookie.com`. Text shorts stay text.
+- [x] Local suites pass: `_test_seed.py`, `_test_api.py` (including the new
+      ingest probes), `_test_http.py` (including ingest auth/dedupe/health
+      and the v4.4.0 page check), `py_compile`, and the JS syntax check.
+      Live HTML is byte-identical to `deploy/www/index.html`
+      (`ff421545...89872`, 186,660 bytes); the SPA reports **Sakinah v4.4.0**.
+- [x] `sakinah_colab_curator.ipynb` (repo root) is the reference client: it
+      streams Reddit posts/comments, YouTube-Commons videos, Bluesky, and X
+      datasets, Barakah-grades them on Colab CPU, pushes the curated dataset
+      public to HF, and uploads survivors to `/api/ingest/items`.
+- [x] `pi/` refreshed from the live files, including the new
+      `ingest_keys.py` row; see `pi/README.md`.
 
 ## App actions (frontend contract)
 

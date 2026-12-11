@@ -359,6 +359,8 @@ button.rail-profile:hover{background:var(--soft-2)}
 .set-note{font-size:12.5px;color:var(--muted);line-height:1.6;margin-top:6px}
 .session-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line-2);font-size:13px}
 .session-row:first-child{border-top:0}
+.post-embed{margin-top:10px;border-radius:14px;overflow:hidden;background:#0b241a;aspect-ratio:16/9}
+.post-embed iframe{width:100%;height:100%;border:0;display:block}
 
 /* ---------- toast & boot ---------- */
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + var(--safe-b));background:var(--ink);color:#fff;padding:11px 17px;border-radius:12px;font-size:13.5px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:120;max-width:min(92vw,520px);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.22)}
@@ -583,7 +585,7 @@ button.rail-profile:hover{background:var(--soft-2)}
 <script>
 "use strict";
 // ================= config, state, helpers =================
-const VERSION = "Sakinah v4.3.0";
+const VERSION = "Sakinah v4.4.0";
 const AI = { on: false, reachable: false, status: null };
 const ATT_KEY = "sakinah_feed_seconds";
 const ATT = { seconds: Math.max(0, Number(sessionStorage.getItem(ATT_KEY) || 0) || 0) };
@@ -1175,6 +1177,9 @@ function postHtml(p) {
   const why = (p.why && p.why.length)
     ? '<details class="why"><summary>Why this post?</summary><div>' + esc(p.why.join(" · ")) + (typeof p.score === "number" ? " · score " + p.score : "") + "</div></details>"
     : "";
+  const embed = (p.media_url && /^https:\/\/www\.youtube-nocookie\.com\/embed\/[\w-]+$/.test(p.media_url))
+    ? '<div class="post-embed"><iframe src="' + esc(p.media_url) + '" loading="lazy" sandbox="allow-scripts allow-same-origin allow-presentation" allowfullscreen referrerpolicy="no-referrer" title="Video"></iframe></div>'
+    : "";
   return '<article class="card post ' + (p.type === "fundraiser" ? "fundraiser" : "") + '" data-post="' + p.id + '">' +
     '<div class="post-head"><div class="avatar" style="background:' + esc(a.avatar_color || "#14532d") + '">' + esc(initials(a.display_name)) + '</div>' +
     '<div class="post-meta"><div class="post-name"><button class="author-link" data-person="' + esc(a.username || "") + '"><b>' + esc(a.display_name || "Member") + "</b></button>" + (a.is_bot ? '<span class="chip bot">bot</span>' : "") + '<span class="uname">@' + esc(a.username || "") + '</span></div>' +
@@ -1183,7 +1188,7 @@ function postHtml(p) {
     (p.type === "salah" ? '<span class="chip rec">Salah reminder</span>' : "") +
     (p.community ? '<span class="chip rec">' + esc(((p.community.icon || "") + " " + p.community.name).trim()) + "</span>" : "") +
     '<span class="chip">' + esc(aud) + "</span></div></div></div>" +
-    '<div class="post-text">' + linkify(p.text) + "</div>" + why +
+    '<div class="post-text">' + linkify(p.text) + "</div>" + embed + why +
     '<div class="post-actions">' +
     '<button class="act like ' + (liked ? "on" : "") + '" data-like="' + p.id + '" aria-label="Like" aria-pressed="' + (liked ? "true" : "false") + '">' + ic("heart") + '<span data-likes>' + Number(p.likes || 0) + "</span></button>" +
     '<button class="act" data-cm="' + p.id + '" aria-label="Comments">' + ic("comment") + '<span data-cnt>' + Number(p.comments || 0) + "</span></button>" +

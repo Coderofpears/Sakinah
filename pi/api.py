@@ -75,6 +75,7 @@ def _pub(post, profiles, communities, viewer_id, viewer_likes, viewer_bookmarks)
     community = communities.get(post["community_id"]) if post["community_id"] else None
     return {
         "id": post["id"], "type": post["type"], "text": post["text"],
+        "media_url": post.get("media_url") or "",
         "audience": post["audience"], "recommend": bool(post["recommend"]),
         "created_at": post["created_at"],
         "author": _mini_profile(author),
@@ -1734,6 +1735,154 @@ def touch_key(con, key_id):
     con.execute("UPDATE api_keys SET last_used_at = ? WHERE id = ?",
                 (now_iso(), key_id))
     con.commit()
+
+
+# ---------------- ingest (write-only curated-content pipeline) ----------------
+INGEST_ACCOUNT_ID = "zz-curated-feed"
+INGEST_USERNAME = "curated"
+INGEST_MAX_ITEMS = 50
+
+
+def ensure_ingest_account(con):
+    """Create the Curated Feed account once. Its password is unloginable."""
+    if con.execute("SELECT 1 FROM profiles WHERE id = ?",
+                   (INGEST_ACCOUNT_ID,)).fetchone():
+        return INGEST_ACCOUNT_ID
+    created = now_iso()
+    con.execute(
+        "INSERT OR IGNORE INTO users (id, email, password_hash, created_at) "
+        "VALUES (?,?,?,?)",
+        (INGEST_ACCOUNT_ID, "curated@sakinah.invalid",
+         "!service-account-no-login!", created))
+    con.execute(
+        "INSERT OR IGNORE INTO profiles (id, username, display_name, bio, "
+        "interests, avatar_color, default_audience, role, is_bot, created_at) "
+        "VALUES (?,?,?,?,?,?,?,?,0,?)",
+        (INGEST_ACCOUNT_ID, INGEST_USERNAME, "Curated Feed",
+         "Useful public posts and videos collected from across the web, "
+         "attributed to their original authors and moderated like "
+         "everything else.",
+         '["knowledge"]', "#5b4a8a", "public", "member", created))
+    con.commit()
+    return INGEST_ACCOUNT_ID
+
+
+def validate_ingest_key(con, token):
+    """Resolve an ingest key without storing the plaintext anywhere."""
+    token = str(token or "").strip()
+    if not token or len(token) > 200:
+        return None
+    digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    row = con.execute("SELECT * FROM ingest_keys WHERE key_hash = ? AND active = 1",
+                      (digest,)).fetchone()
+    return dict(row) if row else None
+
+
+def touch_ingest_key(con, key_id):
+    con.execute("UPDATE ingest_keys SET last_used_at = ? WHERE id = ?",
+                (now_iso(), key_id))
+    con.commit()
+
+
+def _ingest_community(con, raw):
+    name = str(raw.get("community") or "").strip()[:120]
+    if not name:
+        return None
+    row = con.execute("SELECT id FROM communities WHERE name = ?",
+                      (name,)).fetchone()
+    return row["id"] if row else None
+
+
+def ingest_items(con, body, key_row=None):
+    """Bulk-ingest curated items as Curated Feed posts and shorts.
+
+    Item shape: {id (external, for dedupe), origin_platform,
+    kind ('post'|'video'|'short'), title, body, media_url, author_name,
+    community (optional community name)}. The deterministic moderation scan
+    runs first (severe-harm detectors; tone grading is expected upstream in
+    the curator that produced the batch); held/restricted rows are stored
+    but never distributed. Returns counts: accepted (active), held
+    (stored, not active), duplicates (external id already ingested), and
+    per-item errors.
+    """
+    items = body.get("items") if isinstance(body, dict) else None
+    if not isinstance(items, list) or not items:
+        return _err("items (non-empty array) required")
+    if len(items) > INGEST_MAX_ITEMS:
+        return _err("too many items (max %d per request)" % INGEST_MAX_ITEMS)
+    uid = ensure_ingest_account(con)
+    accepted = held = duplicates = 0
+    errors = []
+    for raw in items:
+        if not isinstance(raw, dict):
+            errors.append("item is not an object")
+            continue
+        ext = str(raw.get("id") or raw.get("external_id") or "").strip()[:160]
+        platform = str(raw.get("origin_platform") or "web").strip()[:24] or "web"
+        kind = str(raw.get("kind") or "").lower()
+        if kind not in ("post", "video", "short"):
+            kind = "video" if str(raw.get("media_type") or "").lower() == "video" else "post"
+        title = str(raw.get("title") or "").strip()[:300]
+        text_body = str(raw.get("body") or "").strip()[:4000]
+        media_url = (str(raw.get("media_url") or "").strip()[:500]
+                     if kind == "video" else "")
+        author = str(raw.get("author_name") or "").strip()[:80]
+        text = (title + "\n\n" + text_body).strip() if title else text_body
+        if not text:
+            errors.append("empty item text")
+            continue
+        if platform and author:
+            footer = "\n\nSource: %s · %s" % (platform, author)
+        elif platform:
+            footer = "\n\nSource: %s" % platform
+        else:
+            footer = ""
+        text = (text + footer)[:SHORTS_MAX_CHARS] if kind == "short" else text + footer
+        if ext and con.execute(
+                "SELECT 1 FROM ingest_items WHERE external_id = ?",
+                (ext,)).fetchone():
+            duplicates += 1
+            continue
+        scan = mod.scan_post(text)
+        decision = scan["decision"]
+        state, note = mod.state_and_note(decision)
+        ref_id = new_id()
+        if kind == "short":
+            palette = (int(hashlib.sha1((ext or text).encode()).hexdigest()[:8], 16)
+                       % SHORTS_PALETTES)
+            con.execute(
+                "INSERT INTO shorts (id, author_id, text, palette, audience, "
+                "moderation_state, moderation_note, views, created_at) "
+                "VALUES (?,?,?,?,?,?,?,?,?)",
+                (ref_id, uid, text, palette, "public", state, note, 0, now_iso()))
+        else:
+            con.execute(
+                "INSERT INTO posts (id, author_id, type, text, audience, "
+                "custom_to, recommend, media_url, community_id, "
+                "moderation_state, moderation_note, ai_review, ai_models, "
+                "ai_rationale, created_at) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (ref_id, uid, "video" if kind == "video" else "post", text,
+                 "public", "[]", 1, media_url, _ingest_community(con, raw),
+                 state, note, "", "", "", now_iso()))
+        if decision != "allow":
+            case_id = mod.record_case(
+                con, ref_id, scan, decision,
+                "queued" if decision == "hold" else "upheld", note)
+            detail = ", ".join(s["label"] for s in scan["signals"]) or "none"
+            mod.record_audit(con, case_id, "ingest", "scan_" + decision, detail)
+        if ext:
+            con.execute(
+                "INSERT OR IGNORE INTO ingest_items (external_id, "
+                "origin_platform, kind, ref_id, created_at) VALUES (?,?,?,?,?)",
+                (ext, platform, kind, ref_id, now_iso()))
+        if state == "active":
+            accepted += 1
+        else:
+            held += 1
+    con.commit()
+    return _ok(accepted=accepted, held=held, duplicates=duplicates,
+               errors=errors[:10], received=len(items))
 
 
 def _v1_author(profiles, author_id):
