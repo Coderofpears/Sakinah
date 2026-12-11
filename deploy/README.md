@@ -4,16 +4,20 @@
 
 - **Public URL: https://sakinah.clankerresearch.org** (HTTPS, Cloudflare
   Universal SSL, HTTP/2).
-- **Current release: Sakinah v4.2.0 - Pi-native** - one self-contained
+- **Current release: Sakinah v4.3.0 - Pi-native** - one self-contained
   frontend, stdlib Python backend, local SQLite, forum, user-posted shorts with
   moderated comments, salah reminders published by the **Salah Reminders**
   account (`@salah`) instead of a pinned card, public search across posts,
-  people, and communities, a Privacy Policy beside the Terms of Service, and a
-  real read-only API (`/api/v1`) behind hand-issued keys. The platform is
-  seeded vast and neutral: 108 communities, 1,150+ posts, 53 member profiles,
-  and 26 shorts. The product ships **without bots**; separate demo services
-  (their own repository) drive gentle engagement and an occasional LaunchGood
-  fundraising spotlight through the public API.
+  people, and communities, a Privacy Policy beside the Terms of Service,
+  one-click hackathon judge demo accounts (**Demo Human 1**–**4**) with real
+  posts and shorts, expanded Settings (profile and default audience, password
+  change, session management, JSON data export, password-confirmed delete
+  account), and a completely free, waitlisted read-only API (`/api/v1`). The
+  platform is seeded vast and neutral: 108 communities, 1,150+ posts, 53 member
+  profiles, and 26 shorts (30 live with the judge demos). The product ships
+  **without bots**; separate demo services (their own repository) drive gentle
+  engagement and an occasional LaunchGood fundraising spotlight through the
+  public API.
 - **App server: Raspberry Pi `PiAgent` (10.0.0.227), port 8080** — Python
   3.13.5, systemd unit `sakinah.service` (**enabled**, **active**, boot-tested).
 - **Tunnel: Cloudflare Tunnel `sakinah`**, ID
@@ -273,13 +277,15 @@ Human accounts, sessions, API keys, and all member content are preserved.
 - Shorts live in dedicated `shorts` + `short_likes` tables so feed queries never
   filter a second content type.
 
-## API v1 (early access)
+## API v1 (free, waitlisted)
 
-Real, read-only, and still behind the scenes: keys are issued by hand and
-nothing is billed.
+Real and read-only. The API is **completely free**; access is waitlisted and
+keys are issued by hand from the request list. There is no billing and no
+card.
 
 - `GET /api/v1/health` is public: service name, version, `status:
-  early-access`, and the endpoint list.
+  free-waitlist`, `pricing: free`, `access: waitlisted — keys are issued by
+  hand`, and the endpoint list.
 - Keyed endpoints: `/feed`, `/forum`, `/thread?id=`, `/communities`,
   `/community?id=`, `/profile?username=` (or `?id=`), and `/shorts`.
 - Auth: `Authorization: Bearer <key>` or `X-API-Key: <key>`. Missing or
@@ -292,14 +298,14 @@ nothing is billed.
 - Issue, list, and revoke keys with the CLI:
 
   ```bash
-  python3 api_keys.py issue --name "partner" --plan starter
+  python3 api_keys.py issue --name "partner" --plan free
   python3 api_keys.py list
   python3 api_keys.py revoke --id <key-id>
   python3 api_keys.py revoke --key <plaintext-key>
   ```
 
   The plaintext key is printed **once**; SQLite stores only its SHA-256 hash.
-  Plans (`starter`/`studio`/`scale`) are labels for early-access bookkeeping.
+  There is a single free tier; the `plan` column records only `free`.
 - The v1 surface returns active public content only. Private, connections-only,
   only-me, held, restricted, and removed content is never included, and no
   `moderation_*` field ever appears.
@@ -648,14 +654,90 @@ dependency. Four product files were uploaded/added (`api.py`, `server.py`,
       unit, and `www/index.html` are byte-identical to `deploy/` (see
       `pi/README.md`).
 
+## Verification record - 2026-12-11, v4.3.0
+
+Deployment was in-place: no DB reset, no new product dependency, and a
+consistent backup at `data/sakinah.db.pre-v43-20261211` before the restart.
+The only schema change is the `profiles.default_audience` column (forward-only
+`ensure_column` migration in `db.init()` / `db.migrate()`).
+
+- [x] Six files uploaded (`api.py`, `server.py`, `db.py`, `auth.py`,
+      `api_keys.py`, `www/index.html`) plus the one-off `demo_content.py`;
+      `sha256sum` on the Pi matched all seven local hashes before the restart:
+      `api.py 5b1853e6...771c26` (81,662 bytes),
+      `server.py fc0c745c...a3103c` (23,143), `db.py 8118e423...9dd8`
+      (12,995), `auth.py 78510878...57d` (2,965),
+      `api_keys.py a14a0aa1...29` (3,552),
+      `www/index.html d2d6bb2f...ca22` (186,146). `py_compile` passed on the
+      Pi; `sakinah.service` restarted cleanly and is **active**;
+      `/ai/status` reports the key configured.
+- [x] Judge demo accounts: `demo_content.py` ran on the Pi (idempotent —
+      finds/updates the existing `amina`/`zainab`/`aisha`/`fatima` profiles)
+      and set the judge logins shown on the sign-in dialog
+      (`sakinah-judge-1`..`4`), refreshed bios/interests, joined each member
+      to their post communities, and created through the normal API path
+      **8 posts** (2 per member, all `allow`), **4 shorts** (1 per member),
+      and **2 short comments**. A live HTTPS pass confirmed all four logins:
+      `/api/me` returns exactly **Demo Human 1**–**4** with post counts
+      8/15/4/10.
+- [x] Settings expanded: profile editing (display name, bio, interests) and a
+      default-audience select (`profile-update` accepts `default_audience`;
+      the composer applies it and `post` falls back to it server-side);
+      `change-password` verifies the current password and revokes other
+      sessions (current session kept via the threaded token hash);
+      `sessions` lists live sessions with the current one flagged;
+      `revoke-session` removes one by id or all others;
+      `export-data` returns a JSON copy of profile, posts, comments, shorts,
+      and counts. `_test_api.py` probes all of it, including the
+      session-revocation and password-change behavior.
+- [x] Delete account: `delete-account` requires the account password, refuses
+      the `@salah` service account and admin accounts, and cascades in FK-safe
+      order (children first, then profile and user) with detached
+      (NULL-owner) communities/events/API requests. The probe verifies wrong
+      password → 401 and a full cascade on a throwaway member.
+- [x] API is free and waitlisted: `/api/v1/health` reports
+      `status: free-waitlist`, `pricing: free`; the 401 payload carries the
+      same fields instead of plan tiers; `apirequest` always stores
+      `plan: free`; `api_keys.py` issues a single free tier. The Developer API
+      page no longer shows paid tiers ($29/$199 removed); one Free card plus
+      the waitlist form remain.
+- [x] Local suites pass: `_test_seed.py`, `_test_api.py` (including the new
+      account-settings, delete-account, and free-plan probes),
+      `_test_http.py` (guest 401s for the five new actions; judge-card,
+      delete-account, free-API, and v4.3.0 page checks), `py_compile`, and
+      the JS syntax check. A browser pass as **Demo Human 1** confirmed the
+      judge card one-click login, the new Settings sections, the sessions
+      list with "this device", and the delete-account confirm; the API page
+      renders the Free card with no paid tiers.
+- [x] Live HTML is byte-identical to `deploy/www/index.html`
+      (`d2d6bb2f...ca22`, 186,146 bytes); the SPA reports **Sakinah v4.3.0**
+      and still makes no Pi mention.
+- [x] Database at verification: profiles 67, posts 1,216, shorts 30,
+      `short_comments` 3, `PRAGMA integrity_check` = ok. Engagement counts
+      move while the demo services run; the structural counts are the
+      meaningful ones.
+- [x] `pi/` refreshed from the live files; all ten Python files, the service
+      unit, and `www/index.html` are byte-identical to `deploy/` (see
+      `pi/README.md`). `demo_content.py` stays a deploy-side helper, not part
+      of the running service.
+
 ## App actions (frontend contract)
 
 `POST /api/<action>` where action is one of:
-`appeal-file, apirequest, bookmark, comment, comments, communities, community,
-conversations, events, feed, follow, forum, join, knowledge, like, me, messages,
-mycases, myposts, person, post, profile-update, read-messages, report, search,
-send-message, short-comment, short-comments, short-like, short-post, short-view,
-shorts, start-conversation, thread`.
+`appeal-file, apirequest, bookmark, change-password, comment, comments,
+communities, community, conversations, delete-account, events, export-data,
+feed, follow, forum, join, knowledge, like, me, messages, mycases, myposts,
+person, post, profile-update, read-messages, report, revoke-session, search,
+send-message, sessions, short-comment, short-comments, short-like, short-post,
+short-view, shorts, start-conversation, thread`.
+
+Account actions (member-only): `change-password` (current password required;
+other sessions revoked), `sessions` (live sessions, current flagged),
+`revoke-session` (by id, or `all_others: true`), `export-data` (JSON copy of
+profile, posts, comments, shorts, counts), and `delete-account`
+(password-confirmed cascade; refuses the `@salah` service account and admins).
+`profile-update` also accepts `default_audience` (`public`, `connections`, or
+`onlyme`); `post` falls back to it when no audience is sent.
 
 `POST /api/mod/<action>`: `appeals, queue, decide, appeal-decide, audit`
 (the last two are admin-only).

@@ -348,6 +348,17 @@ button.rail-profile:hover{background:var(--soft-2)}
 .auth-err{color:var(--red);font-size:12.5px;min-height:18px;margin-top:8px;line-height:1.4}
 .demo-note{font-size:11.5px;color:var(--muted);line-height:1.6;margin-top:14px;padding-top:12px;border-top:1px solid var(--line-2)}
 .demo-note b{color:var(--ink);font-weight:650}
+.judge-card{margin-top:16px;border:1px solid var(--line);border-radius:14px;padding:13px 14px;background:#fbfdfb}
+.judge-card h3{font-size:13px;margin:0 0 3px;color:var(--ink)}
+.judge-card p{font-size:12px;color:var(--muted);line-height:1.5;margin:0 0 8px}
+.judge-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line-2);font-size:12.5px;flex-wrap:wrap}
+.judge-row .who{flex:1;min-width:140px}
+.judge-row code{font-size:11px;background:var(--bg);padding:2px 6px;border-radius:5px}
+.btn.danger{background:var(--red);color:#fff;border-color:var(--red)}
+.danger-zone{border-color:#ecc9c9}
+.set-note{font-size:12.5px;color:var(--muted);line-height:1.6;margin-top:6px}
+.session-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line-2);font-size:13px}
+.session-row:first-child{border-top:0}
 
 /* ---------- toast & boot ---------- */
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + var(--safe-b));background:var(--ink);color:#fff;padding:11px 17px;border-radius:12px;font-size:13.5px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:120;max-width:min(92vw,520px);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.22)}
@@ -554,6 +565,14 @@ button.rail-profile:hover{background:var(--soft-2)}
         <button class="btn ghost" id="auth-toggle" style="flex:1">Create account</button>
       </div>
       <div class="auth-legal">By continuing, you agree to the <button type="button" class="link" data-go="terms">Terms of Service</button> and the <button type="button" class="link" data-go="privacy">Privacy Policy</button>.</div>
+      <div class="judge-card" id="judge-card">
+        <h3>Hackathon judge demo accounts</h3>
+        <p>Four ready-made members with posts and shorts. Choose one to log straight in — no sign-up needed.</p>
+        <div class="judge-row"><span class="who"><b>Demo Human 1</b> · @amina</span><code>amina@sakinah.demo</code><code>sakinah-judge-1</code><button type="button" class="btn sm primary" data-judge="1">Log in</button></div>
+        <div class="judge-row"><span class="who"><b>Demo Human 2</b> · @zainab</span><code>zainab@sakinah.demo</code><code>sakinah-judge-2</code><button type="button" class="btn sm primary" data-judge="2">Log in</button></div>
+        <div class="judge-row"><span class="who"><b>Demo Human 3</b> · @aisha</span><code>aisha@sakinah.demo</code><code>sakinah-judge-3</code><button type="button" class="btn sm primary" data-judge="3">Log in</button></div>
+        <div class="judge-row"><span class="who"><b>Demo Human 4</b> · @fatima</span><code>fatima@sakinah.demo</code><code>sakinah-judge-4</code><button type="button" class="btn sm primary" data-judge="4">Log in</button></div>
+      </div>
     </div>
   </div>
 </div>
@@ -564,7 +583,7 @@ button.rail-profile:hover{background:var(--soft-2)}
 <script>
 "use strict";
 // ================= config, state, helpers =================
-const VERSION = "Sakinah v4.2.0";
+const VERSION = "Sakinah v4.3.0";
 const AI = { on: false, reachable: false, status: null };
 const ATT_KEY = "sakinah_feed_seconds";
 const ATT = { seconds: Math.max(0, Number(sessionStorage.getItem(ATT_KEY) || 0) || 0) };
@@ -1050,6 +1069,8 @@ function renderFeed() {
     '<div id="feed-list" class="feed-list">' + skeletonHtml(2) + '<div id="feed-sentinel" class="feed-sentinel"></div></div></div>';
   if (member) {
     $("#c-pub").onclick = () => guard(publishPost);
+    const aud = $("#c-aud");
+    if (aud && S.profile?.default_audience) aud.value = S.profile.default_audience;
   }
   renderEventStrip();
   loadCommOptions();
@@ -1639,15 +1660,8 @@ async function renderThread(id) {
 function renderApiPage() {
   const box = $("#main");
   if (!box) return;
-  const plans = [
-    ["Starter", "$0", "waitlist", ["1,000 requests / day", "All read endpoints", "Active public content only", "Community email support", "Early-access key"]],
-    ["Studio", "$29", "planned", ["50,000 requests / day", "Everything in Starter", "Thread, community, and profile reads", "Pagination with offset", "Three keys, one project"]],
-    ["Scale", "$199", "planned", ["500,000 requests / day", "Everything in Studio", "Priority routing", "Invoicing and a written SLA", "Migration help"]]
-  ];
-  box.innerHTML = '<div class="view"><div class="view-head"><div><h1>Developer API</h1><div class="sub">Read-only public data for research, digests, and community tools. Early access: keys are issued by hand, nothing is billed, and the surface is still behind the scenes.</div></div><span class="chip gold">early access</span></div>' +
-    '<div class="price-grid">' + plans.map((p, i) =>
-      '<article class="price-card' + (i === 1 ? " featured" : "") + '"><span class="chip ' + (i === 1 ? "rec" : "") + '">' + esc(p[2]) + "</span><h3>" + esc(p[0]) + '</h3><div class="price">' + esc(p[1]) + ' <small>/ month</small></div><ul class="price-list">' +
-      p[3].map(f => "<li>" + esc(f) + "</li>").join("") + "</ul></article>").join("") + "</div>" +
+  box.innerHTML = '<div class="view"><div class="view-head"><div><h1>Developer API</h1><div class="sub">Read-only public data for research, digests, and community tools. Completely free — access is waitlisted and keys are issued by hand. No billing, no card.</div></div><span class="chip gold">free · waitlisted</span></div>' +
+    '<div class="price-grid"><article class="price-card featured"><span class="chip rec">waitlist</span><h3>Free</h3><div class="price">$0 <small>forever</small></div><ul class="price-list"><li>All read endpoints</li><li>Active public content only</li><li>Pagination with offset</li><li>Fair-use rate limits</li><li>Key issued by hand from the waitlist</li></ul></article></div>' +
     '<section class="card" style="margin-top:12px"><div class="rail-title">' + ic("code") + 'Endpoints</div>' +
     '<table class="api-table"><thead><tr><th>Method</th><th>Path</th><th>Returns</th></tr></thead><tbody>' +
     '<tr><td>GET</td><td><code>/api/v1/health</code></td><td>Service status and endpoint list. No key required.</td></tr>' +
@@ -1659,22 +1673,21 @@ function renderApiPage() {
     '<tr><td>GET</td><td><code>/api/v1/profile?username=&lt;handle&gt;</code></td><td>Public profile summary and public post count.</td></tr>' +
     '<tr><td>GET</td><td><code>/api/v1/shorts?limit=20&amp;offset=0</code></td><td>Active public shorts. Read-only.</td></tr>' +
     "</tbody></table>" +
-    '<div class="api-note" style="margin-top:10px">Authenticate with <code>Authorization: Bearer &lt;key&gt;</code> or <code>X-API-Key</code>. Keys are stored only as SHA-256 hashes and are issued by hand while the API is in early access. Private, held, and restricted content is never exposed. Send a descriptive <code>User-Agent</code>; the edge rejects some default library agents (Cloudflare error 1010) before the request reaches the app.</div>' +
+    '<div class="api-note" style="margin-top:10px">Authenticate with <code>Authorization: Bearer &lt;key&gt;</code> or <code>X-API-Key</code>. Keys are stored only as SHA-256 hashes and are issued by hand from the waitlist — the API is free and stays free. Private, held, and restricted content is never exposed. Send a descriptive <code>User-Agent</code>; the edge rejects some default library agents (Cloudflare error 1010) before the request reaches the app.</div>' +
     '<pre class="code-block" style="margin-top:12px">curl -s "https://sakinah.clankerresearch.org/api/v1/feed?limit=3" \\\n  -H "Authorization: Bearer &lt;your-key&gt;"</pre></section>' +
     '<section class="card" style="margin-top:12px"><div class="rail-title">' + ic("send") + 'Request access</div>' +
-    '<div id="api-form-slot"><div class="api-form"><div class="row"><input id="api-email" type="email" maxlength="254" placeholder="you@example.com" aria-label="Email"><select id="api-plan" aria-label="Plan"><option value="starter">Starter</option><option value="studio">Studio</option><option value="scale">Scale</option></select></div>' +
+    '<div id="api-form-slot"><div class="api-form"><div class="row"><input id="api-email" type="email" maxlength="254" placeholder="you@example.com" aria-label="Email"></div>' +
     '<textarea id="api-use" rows="3" maxlength="600" placeholder="What would you build, and roughly what volume do you need?" aria-label="Use case"></textarea>' +
-    '<div class="row"><span class="tiny muted">We reply by email. No automated billing.</span><span class="spacer"></span><button class="btn primary" id="api-send">Request access</button></div></div></div>' +
+    '<div class="row"><span class="tiny muted">Free forever. We reply by email when your key is ready.</span><span class="spacer"></span><button class="btn primary" id="api-send">Join the waitlist</button></div></div></div>' +
     '<div class="tiny muted" style="margin-top:10px">Need a data export or a research partnership instead? Mention it in the use case; requests are stored securely and reviewed by the maintainer.</div></section></div>';
   $("#api-send").onclick = () => guard(async () => {
     const email = ($("#api-email")?.value || "").trim();
-    const plan = $("#api-plan")?.value || "starter";
     const useCase = ($("#api-use")?.value || "").trim();
     if (!email) { toast("Enter your email address.", true); return; }
-    const j = await api("apirequest", { email, plan, use_case: useCase });
+    const j = await api("apirequest", { email, use_case: useCase });
     $("#api-form-slot").innerHTML = '<div class="match-card"><span class="chip rec">request received</span><b>' +
-      (j.already ? "You are already on the list." : "You are on the early-access list.") +
-      '</b><div class="small muted">We review requests by hand and reply by email. No key has been issued automatically.</div></div>';
+      (j.already ? "You are already on the list." : "You are on the waitlist.") +
+      '</b><div class="small muted">We review requests by hand and email your free key when it is ready. No key is issued automatically.</div></div>';
     toast("API request received.");
   });
 }
@@ -2085,7 +2098,7 @@ function renderPrivacy() {
     '<h2>5. Cookies and local storage</h2><p>Sakinah uses no advertising cookies. The browser stores a session token so you stay logged in, a cached display profile, and a session-only feed timer for the attention guard. Clearing site data logs you out and resets those values.</p>' +
     '<h2>6. Sharing and processors</h2><p>We share only what is needed to run the service: Cloudflare provides the network tunnel, TLS, and email routing; OpenRouter may receive post text for moderation when enabled; LaunchGood campaign pages are linked but Sakinah does not send your account data to them. We may disclose data if the law requires it or to protect people from serious harm. Sakinah does not process donations.</p>' +
     '<h2>7. Retention</h2><p>Account data and content stay while your account exists, unless you delete the content or ask us to delete the account. Sessions expire after 30 days. Moderation and audit records may be retained after content is removed so appeals and safety decisions remain reviewable. Backups, where taken for recovery, are removed when no longer needed.</p>' +
-    '<h2>8. Your choices and rights</h2><p>You can edit your profile, change an audience when posting, delete your own posts, and log out at any time. You may ask for a copy of your data, correction, deletion, or restriction, and you may object to processing. Email <a href="mailto:legal@clankerresearch.org">legal@clankerresearch.org</a>; we will respond within a reasonable period. You also have the right to complain to your local data protection authority.</p>' +
+    '<h2>8. Your choices and rights</h2><p>In Settings you can edit your profile and default audience, change your password, review and revoke your sessions, download a copy of your data as JSON, and delete your account outright. You can also change an audience when posting, delete your own posts, and log out at any time. You may ask for correction, restriction, or object to processing by emailing <a href="mailto:legal@clankerresearch.org">legal@clankerresearch.org</a>; we will respond within a reasonable period. You also have the right to complain to your local data protection authority.</p>' +
     '<h2>9. Security</h2><p>Passwords are hashed, sessions are random and expiring, and the database is not directly exposed to the internet. No service is perfectly secure; use a unique password and tell us promptly if you believe your account is compromised.</p>' +
     '<h2>10. Children</h2><p>Sakinah is not for children under 13. If you are between 13 and the age of digital consent where you live, use it only with permission from a parent or guardian. If we learn that a child below that age created an account, we will remove it.</p>' +
     '<h2>11. Changes</h2><p>If this policy changes materially, we will give notice on the service or by email before the change takes effect. The effective date at the top always shows the current version.</p>' +
@@ -2111,6 +2124,13 @@ async function renderSettings() {
     '<div class="set-row"><span class="lbl">Role</span><span class="chip ' + (staff ? "rec" : "") + '">' + esc(p.role || "member") + "</span></div>" +
     '<div class="set-row"><span class="lbl">Session</span><span class="tiny muted">Long-lived session token, stored in this browser only. Log out to end it.</span></div>' +
     '<div class="row" style="margin-top:6px"><span class="spacer"></span><button class="btn" id="set-logout">Log out</button></div></section>' +
+    '<section class="card"><div class="rail-title">' + ic("users") + "Profile</div>" +
+    '<div class="fld"><label for="set-name">Display name</label><input id="set-name" maxlength="60" value="' + esc(p.display_name || "") + '"></div>' +
+    '<div class="fld"><label for="set-bio">Bio</label><textarea id="set-bio" rows="3" maxlength="280">' + esc(p.bio || "") + "</textarea></div>" +
+    '<div class="fld"><label for="set-interests">Interests (comma separated)</label><input id="set-interests" value="' + esc((p.interests || []).join(", ")) + '"></div>' +
+    '<div class="fld"><label for="set-defaud">Default post audience</label><select id="set-defaud"><option value="public"' + ((p.default_audience || "public") === "public" ? " selected" : "") + ">Public</option><option value=\"connections\"" + (p.default_audience === "connections" ? " selected" : "") + ">Connections</option><option value=\"onlyme\"" + (p.default_audience === "onlyme" ? " selected" : "") + ">Only me</option></select></div>" +
+    '<div class="set-note">New posts start with this audience. You can still change it per post in the composer.</div>' +
+    '<div class="row" style="margin-top:10px"><span class="spacer"></span><button class="btn primary" id="set-profile-save">Save profile</button></div></section>' +
     '<section class="card"><div class="rail-title">' + ic("lock") + "Consent & audiences</div>" +
     '<div class="principle">' + ic("globe") + "<span><b>Public</b> — anyone, including guests, can read it.</span></div>" +
     '<div class="principle">' + ic("users") + "<span><b>Connections</b> — only approved connections.</span></div>" +
@@ -2124,6 +2144,23 @@ async function renderSettings() {
     '<section class="card"><div class="rail-title">' + ic("shield") + "Terms, privacy & contact</div>" +
     '<div class="tiny muted" style="line-height:1.6">The Terms of Service explain content ownership, consent-based audiences, moderation, and fundraising disclosures. The Privacy Policy explains what data is stored and why.</div>' +
     '<div class="row" style="margin-top:9px;flex-wrap:wrap"><button class="btn sm" data-go="terms">Terms of Service</button><button class="btn sm" data-go="privacy">Privacy Policy</button><a class="btn sm ghost" href="mailto:legal@clankerresearch.org">legal@clankerresearch.org</a></div></section>' +
+    '<section class="card"><div class="rail-title">' + ic("lock") + "Password</div>" +
+    '<div class="fld"><label for="set-pw-cur">Current password</label><input id="set-pw-cur" type="password" autocomplete="current-password"></div>' +
+    '<div class="fld"><label for="set-pw-new">New password</label><input id="set-pw-new" type="password" autocomplete="new-password" placeholder="minimum 8 characters"></div>' +
+    '<div class="fld"><label for="set-pw-confirm">Confirm new password</label><input id="set-pw-confirm" type="password" autocomplete="new-password"></div>' +
+    '<div class="set-note">Changing your password signs out your other sessions. This device stays signed in.</div>' +
+    '<div class="row" style="margin-top:10px"><span class="spacer"></span><button class="btn" id="set-pw-btn">Change password</button></div></section>' +
+    '<section class="card"><div class="rail-title">' + ic("shield") + "Sessions</div>" +
+    '<div id="set-sessions"><div class="tiny muted">Loading sessions…</div></div>' +
+    '<div class="row" style="margin-top:9px;flex-wrap:wrap"><span class="tiny muted">Signed in somewhere you do not recognise? Revoke it.</span><span class="spacer"></span><button class="btn sm ghost" id="set-revoke-others">Revoke all other sessions</button></div></section>' +
+    '<section class="card"><div class="rail-title">' + ic("bookmark") + "Your data</div>" +
+    '<div class="set-note">Download a JSON copy of your profile, posts, comments, shorts, and counts. Deleting your account (below) removes this data from Sakinah.</div>' +
+    '<div class="row" style="margin-top:9px"><span class="spacer"></span><button class="btn" id="set-export">Download my data</button></div></section>' +
+    '<section class="card danger-zone"><div class="rail-title">' + ic("shield") + "Danger zone</div>" +
+    '<div class="set-note"><b>Delete account</b> — permanently removes your profile, posts, comments, shorts, messages, and sessions. This cannot be undone. Communities you own stay public with no owner.</div>' +
+    '<div class="row" style="margin-top:10px"><span class="spacer"></span><button class="btn danger" id="set-delete-btn">Delete account</button></div>' +
+    '<div id="set-delete-confirm" hidden><div class="fld"><label for="set-delete-pass">Type your password to confirm</label><input id="set-delete-pass" type="password" autocomplete="current-password"></div>' +
+    '<div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn ghost" id="set-delete-cancel">Keep my account</button><span class="spacer"></span><button class="btn danger" id="set-delete-go">Permanently delete my account</button></div></div></section>' +
     '<section class="card"><div class="set-row"><span class="lbl">Build</span><span class="tiny muted" id="ver-line" title="Sakinah build">' + VERSION + "</span></div>" +
     '<div id="api-panel"></div></section></div>';
   $("#set-logout").onclick = () => {
@@ -2134,6 +2171,88 @@ async function renderSettings() {
   wireVersionTaps();
   const st = $("#att-status");
   if (st) st.textContent = attentionStatusText();
+  const saveProfile = $("#set-profile-save");
+  if (saveProfile) saveProfile.onclick = () => guard(async () => {
+    const j = await api("profile-update", {
+      display_name: $("#set-name").value.trim(),
+      bio: $("#set-bio").value.trim(),
+      interests: $("#set-interests").value.split(",").map(x => x.trim()).filter(Boolean),
+      default_audience: $("#set-defaud").value,
+    });
+    if (j.profile) S.profile = j.profile;
+    toast("Profile saved.");
+    renderChrome();
+    renderSettings();
+  });
+  const pwBtn = $("#set-pw-btn");
+  if (pwBtn) pwBtn.onclick = () => guard(async () => {
+    const nw = $("#set-pw-new").value;
+    if (nw.length < 8) { toast("New password must be at least 8 characters.", true); return; }
+    if (nw !== $("#set-pw-confirm").value) { toast("New passwords do not match.", true); return; }
+    await api("change-password", { current_password: $("#set-pw-cur").value, new_password: nw });
+    toast("Password changed. Other sessions were signed out.");
+    renderSettings();
+  });
+  const loadSessions = async () => {
+    const slot = $("#set-sessions");
+    if (!slot) return;
+    try {
+      const j = await api("sessions");
+      const list = j.sessions || [];
+      if (!list.length) { slot.innerHTML = '<div class="tiny muted">No active sessions.</div>'; return; }
+      slot.innerHTML = list.map(s =>
+        '<div class="session-row"><span>' + esc(fmtTime(s.created_at)) + "</span>" +
+        '<span class="tiny muted">expires ' + esc(fmtTime(s.expires_at)) + "</span>" +
+        (s.current ? '<span class="chip rec">this device</span>' : "") +
+        '<span class="spacer"></span>' +
+        (s.current ? "" : '<button class="btn sm ghost" data-revoke="' + esc(s.id) + '">Revoke</button>') +
+        "</div>").join("");
+      slot.querySelectorAll("[data-revoke]").forEach(b => {
+        b.onclick = () => guard(async () => {
+          await api("revoke-session", { id: b.getAttribute("data-revoke") });
+          toast("Session revoked.");
+          loadSessions();
+        });
+      });
+    } catch (e) {
+      slot.innerHTML = '<div class="tiny muted">Could not load sessions: ' + esc(e.message) + "</div>";
+    }
+  };
+  const revOthers = $("#set-revoke-others");
+  if (revOthers) revOthers.onclick = () => guard(async () => {
+    await api("revoke-session", { all_others: true });
+    toast("Other sessions revoked.");
+    loadSessions();
+  });
+  loadSessions();
+  const expBtn = $("#set-export");
+  if (expBtn) expBtn.onclick = () => guard(async () => {
+    const j = await api("export-data");
+    const blob = new Blob([JSON.stringify(j, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "sakinah-my-data.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast("Your data download started.");
+  });
+  const delBtn = $("#set-delete-btn");
+  if (delBtn) delBtn.onclick = () => { const c = $("#set-delete-confirm"); if (c) c.hidden = false; };
+  const delCancel = $("#set-delete-cancel");
+  if (delCancel) delCancel.onclick = () => {
+    const c = $("#set-delete-confirm"); if (c) c.hidden = true;
+    const pi = $("#set-delete-pass"); if (pi) pi.value = "";
+  };
+  const delGo = $("#set-delete-go");
+  if (delGo) delGo.onclick = () => guard(async () => {
+    const pw = $("#set-delete-pass").value;
+    if (!pw) { toast("Enter your password to confirm deletion.", true); return; }
+    await api("delete-account", { password: pw });
+    clearSession();
+    toast("Account deleted.");
+    enterApp();
+  });
 }
 let tapCount = 0, tapTimer = null;
 function wireVersionTaps() {
@@ -2347,6 +2466,23 @@ function wireAuth() {
   $("#auth").addEventListener("click", e => { if (e.target === $("#auth")) closeAuth(); });
   $("#auth-toggle").onclick = () => { authMode = authMode === "signup" ? "login" : "signup"; setAuthMode(); };
   $("#auth-submit").onclick = () => guard(submitAuth);
+  const JUDGE_ACCOUNTS = {
+    "1": ["amina@sakinah.demo", "sakinah-judge-1"],
+    "2": ["zainab@sakinah.demo", "sakinah-judge-2"],
+    "3": ["aisha@sakinah.demo", "sakinah-judge-3"],
+    "4": ["fatima@sakinah.demo", "sakinah-judge-4"],
+  };
+  document.querySelectorAll("[data-judge]").forEach(btn => {
+    btn.onclick = () => {
+      const a = JUDGE_ACCOUNTS[btn.getAttribute("data-judge")];
+      if (!a) return;
+      authMode = "login";
+      setAuthMode();
+      $("#a-email").value = a[0];
+      $("#a-pass").value = a[1];
+      guard(submitAuth);
+    };
+  });
   ["#a-pass", "#a-user", "#a-name", "#a-int"].forEach(sel => {
     const el = $(sel);
     if (el) el.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); guard(submitAuth); } });

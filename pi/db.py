@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS profiles (
   bio          TEXT NOT NULL DEFAULT '',
   interests    TEXT NOT NULL DEFAULT '[]',
   avatar_color TEXT NOT NULL DEFAULT '#14532d',
+  default_audience TEXT NOT NULL DEFAULT 'public',
   role         TEXT NOT NULL DEFAULT 'member',
   is_bot       INTEGER NOT NULL DEFAULT 0,
   created_at   TEXT NOT NULL
@@ -327,6 +328,8 @@ def migrate():
     con = connect()
     try:
         ensure_column(con, "profiles", "is_bot", "INTEGER NOT NULL DEFAULT 0")
+        ensure_column(con, "profiles", "default_audience",
+                      "TEXT NOT NULL DEFAULT 'public'")
         con.commit()
     finally:
         con.close()
@@ -341,6 +344,8 @@ def init():
             con.executescript(SCHEMA)
             ensure_column(con, "profiles", "is_bot",
                           "INTEGER NOT NULL DEFAULT 0")
+            ensure_column(con, "profiles", "default_audience",
+                          "TEXT NOT NULL DEFAULT 'public'")
             con.commit()
         finally:
             con.close()

@@ -16,12 +16,19 @@ import hashlib
 import json
 import math
 import re
+import threading
 from datetime import datetime, timezone
 
 import ai
+import auth
 import moderation as mod
 import salah
 from db import jlist, new_id, now_iso
+
+# Per-request context (the server is threaded). handle() stashes the caller's
+# session-token hash here so account actions can tell the current session from
+# the member's other sessions without changing every action signature.
+_ctx = threading.local()
 
 PUBLIC_ACTIONS = {"feed", "forum", "thread", "communities", "community",
                   "knowledge", "events", "comments", "apirequest", "shorts",
@@ -356,8 +363,9 @@ def feed_for(con, mode, viewer_id, community_id=None):
 
 
 # ---------------- actions ----------------
-def handle(action, body, user_id, con):
+def handle(action, body, user_id, con, token_hash=None):
     """Dispatch one API action. Returns (status, json)."""
+    _ctx.token_hash = token_hash
     fn = ACTIONS.get(action)
     if not fn:
         return _err("unknown action: " + action, 404)
@@ -381,7 +389,9 @@ def _full_profile(r):
     return {
         "id": r["id"], "username": r["username"], "display_name": r["display_name"],
         "bio": r["bio"], "interests": jlist(r["interests"]),
-        "avatar_color": r["avatar_color"], "role": r["role"],
+        "avatar_color": r["avatar_color"],
+        "default_audience": r.get("default_audience") or "public",
+        "role": r["role"],
         "is_bot": bool(r.get("is_bot")),
         "created_at": r["created_at"],
     }
@@ -408,9 +418,14 @@ def act_post(con, body, user_id):
         return _err("empty post")
     if len(text) > 4000:
         return _err("post too long (max 4000 characters)")
-    audience = body.get("audience") or "public"
+    audience = body.get("audience")
     if audience not in ("public", "connections", "custom", "onlyme"):
+        row = con.execute(
+            "SELECT default_audience FROM profiles WHERE id = ?",
+            (user_id,)).fetchone()
         audience = "public"
+        if row and row["default_audience"] in ("public", "connections", "onlyme"):
+            audience = row["default_audience"]
     community_id = body.get("community_id") or None
     if community_id and not con.execute(
             "SELECT 1 FROM communities WHERE id = ?", (community_id,)).fetchone():
@@ -731,14 +746,13 @@ def act_comments(con, body, user_id):
 
 
 def act_apirequest(con, body, user_id):
-    """Waitlist for the paid API placeholder. No key is issued automatically."""
+    """Waitlist for the free API. No key is issued automatically; access is
+    granted by hand from this list."""
     email = str(body.get("email") or "").strip().lower()
     if len(email) > 254 or not _EMAIL_RE.match(email):
         return _err("enter a valid email address")
     use_case = str(body.get("use_case") or "").strip()[:600]
-    plan = str(body.get("plan") or "starter").lower()
-    if plan not in ("starter", "studio", "scale"):
-        plan = "starter"
+    plan = "free"  # the API is free; the waitlist is the only gate
     if con.execute("SELECT 1 FROM api_requests WHERE email = ? AND status = 'new' "
                    "LIMIT 1", (email,)).fetchone():
         return _ok(already=True)
@@ -782,6 +796,8 @@ def act_profile_update(con, body, user_id):
     if isinstance(body.get("avatar_color"), str) and re.match(
             r"^#[0-9a-fA-F]{6}$", body["avatar_color"]):
         fields["avatar_color"] = body["avatar_color"]
+    if body.get("default_audience") in ("public", "connections", "onlyme"):
+        fields["default_audience"] = body["default_audience"]
     if not fields:
         return _err("nothing to update")
     sets = ", ".join(k + " = ?" for k in fields)
@@ -790,6 +806,176 @@ def act_profile_update(con, body, user_id):
     con.commit()
     row = con.execute("SELECT * FROM profiles WHERE id = ?", (user_id,)).fetchone()
     return _ok(profile=_full_profile(dict(row)))
+
+
+def _ctx_token_hash():
+    return getattr(_ctx, "token_hash", None)
+
+
+def act_change_password(con, body, user_id):
+    """Change the caller's password. Other sessions are revoked."""
+    row = con.execute("SELECT password_hash FROM users WHERE id = ?",
+                      (user_id,)).fetchone()
+    if not row or not auth.verify_password(
+            str(body.get("current_password") or ""), row["password_hash"]):
+        return _err("current password is incorrect")
+    new_pw = str(body.get("new_password") or "")
+    if len(new_pw) < 8:
+        return _err("new password must be at least 8 characters")
+    con.execute("UPDATE users SET password_hash = ? WHERE id = ?", 
+                (auth.hash_password(new_pw), user_id))
+    cur = _ctx_token_hash()
+    if cur:
+        con.execute("DELETE FROM sessions WHERE user_id = ? "
+                    "AND token_hash != ?", (user_id, cur))
+    else:
+        con.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+    con.commit()
+    return _ok()
+
+
+def act_sessions(con, body, user_id):
+    """List the caller's live sessions (hashes only, never usable tokens)."""
+    cur = _ctx_token_hash()
+    rows = con.execute(
+        "SELECT token_hash, created_at, expires_at FROM sessions "
+        "WHERE user_id = ? ORDER BY created_at DESC LIMIT 50",
+        (user_id,)).fetchall()
+    return _ok(sessions=[
+        {"id": r["token_hash"], "created_at": r["created_at"],
+         "expires_at": r["expires_at"], "current": r["token_hash"] == cur}
+        for r in rows])
+
+
+def act_revoke_session(con, body, user_id):
+    if body.get("all_others"):
+        cur = _ctx_token_hash()
+        if cur:
+            con.execute("DELETE FROM sessions WHERE user_id = ? "
+                        "AND token_hash != ?", (user_id, cur))
+        else:
+            con.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+        con.commit()
+        return _ok()
+    sid = str(body.get("id") or "")
+    con.execute("DELETE FROM sessions WHERE user_id = ? AND token_hash = ?",
+                (user_id, sid))
+    con.commit()
+    return _ok()
+
+
+def act_export_data(con, body, user_id):
+    """Everything stored about the caller's own account, as JSON."""
+    prof = con.execute("SELECT * FROM profiles WHERE id = ?",
+                       (user_id,)).fetchone()
+    if not prof:
+        return _err("Profile not found", 404)
+    urow = con.execute("SELECT email, created_at FROM users WHERE id = ?",
+                       (user_id,)).fetchone()
+    posts = [dict(r) for r in con.execute(
+        "SELECT id, type, text, audience, community_id, moderation_state, "
+        "moderation_note, created_at FROM posts WHERE author_id = ? "
+        "ORDER BY created_at DESC", (user_id,)).fetchall()]
+    comments = [dict(r) for r in con.execute(
+        "SELECT id, post_id, text, created_at FROM comments "
+        "WHERE author_id = ? ORDER BY created_at DESC",
+        (user_id,)).fetchall()]
+    shorts = [dict(r) for r in con.execute(
+        "SELECT id, text, palette, audience, moderation_state, views, "
+        "created_at FROM shorts WHERE author_id = ? ORDER BY created_at DESC",
+        (user_id,)).fetchall()]
+
+    def _n(sql, args=(user_id,)):
+        return con.execute(sql, args).fetchone()["n"]
+
+    return _ok(
+        exported_at=now_iso(),
+        email=urow["email"] if urow else "",
+        account_created_at=urow["created_at"] if urow else "",
+        profile=_full_profile(dict(prof)),
+        posts=posts, comments=comments, shorts=shorts,
+        counts={
+            "likes_given": _n("SELECT COUNT(*) AS n FROM likes WHERE user_id = ?"),
+            "bookmarks": _n("SELECT COUNT(*) AS n FROM bookmarks WHERE user_id = ?"),
+            "follows": _n("SELECT COUNT(*) AS n FROM follows WHERE follower_id = ?"),
+            "followers": _n("SELECT COUNT(*) AS n FROM follows WHERE followee_id = ?"),
+            "communities": _n("SELECT COUNT(*) AS n FROM community_members WHERE user_id = ?"),
+        })
+
+
+def act_delete_account(con, body, user_id):
+    """Permanently delete the caller's account and everything it authored.
+
+    Requires the account password. Content owned by others that pointed at
+    this account (community ownership, event creators, API requests) is
+    detached (NULL) rather than deleted; audit rows keep display-name text
+    only and are retained as the moderation record.
+    """
+    prof = con.execute("SELECT username, role FROM profiles WHERE id = ?",
+                       (user_id,)).fetchone()
+    urow = con.execute("SELECT password_hash FROM users WHERE id = ?",
+                       (user_id,)).fetchone()
+    if not prof or not urow:
+        return _err("Profile not found", 404)
+    if prof["username"] == "salah":
+        return _err("service accounts cannot be deleted here", 403)
+    if prof["role"] == "admin":
+        return _err("admin accounts: email legal@clankerresearch.org "
+                    "to close this account", 403)
+    if not auth.verify_password(str(body.get("password") or ""),
+                                 urow["password_hash"]):
+        return _err("password is incorrect", 401)
+    u = (user_id,)
+    try:
+        # Children first: the schema has no ON DELETE CASCADE and
+        # foreign_keys is ON.
+        con.execute(
+            "DELETE FROM appeals WHERE case_id IN (SELECT id FROM "
+            "moderation_cases WHERE post_id IN (SELECT id FROM posts "
+            "WHERE author_id = ?))", u)
+        for stmt in (
+            "DELETE FROM likes WHERE post_id IN "
+            "(SELECT id FROM posts WHERE author_id = ?)",
+            "DELETE FROM comments WHERE post_id IN "
+            "(SELECT id FROM posts WHERE author_id = ?)",
+            "DELETE FROM bookmarks WHERE post_id IN "
+            "(SELECT id FROM posts WHERE author_id = ?)",
+            "DELETE FROM moderation_cases WHERE post_id IN "
+            "(SELECT id FROM posts WHERE author_id = ?)",
+            "DELETE FROM short_likes WHERE short_id IN "
+            "(SELECT id FROM shorts WHERE author_id = ?)",
+            "DELETE FROM short_comments WHERE short_id IN "
+            "(SELECT id FROM shorts WHERE author_id = ?)",
+        ):
+            con.execute(stmt, u)
+        con.execute("DELETE FROM shorts WHERE author_id = ?", u)
+        con.execute("DELETE FROM posts WHERE author_id = ?", u)
+        con.execute("DELETE FROM comments WHERE author_id = ?", u)
+        con.execute("DELETE FROM short_comments WHERE author_id = ?", u)
+        con.execute("DELETE FROM likes WHERE user_id = ?", u)
+        con.execute("DELETE FROM short_likes WHERE user_id = ?", u)
+        con.execute("DELETE FROM bookmarks WHERE user_id = ?", u)
+        con.execute("DELETE FROM moderation_cases WHERE reporter_id = ?", u)
+        con.execute("DELETE FROM appeals WHERE user_id = ?", u)
+        con.execute("DELETE FROM messages WHERE sender_id = ?", u)
+        con.execute("DELETE FROM conversations WHERE (a = ? OR b = ?) AND "
+                    "NOT EXISTS (SELECT 1 FROM messages WHERE "
+                    "conversation_id = conversations.id)", u + u)
+        con.execute("DELETE FROM follows WHERE follower_id = ? OR followee_id = ?",
+                    u + u)
+        con.execute("DELETE FROM connections WHERE a = ? OR b = ?", u + u)
+        con.execute("DELETE FROM community_members WHERE user_id = ?", u)
+        con.execute("UPDATE communities SET owner_id = NULL WHERE owner_id = ?", u)
+        con.execute("UPDATE events SET created_by = NULL WHERE created_by = ?", u)
+        con.execute("UPDATE api_requests SET user_id = NULL WHERE user_id = ?", u)
+        con.execute("DELETE FROM sessions WHERE user_id = ?", u)
+        con.execute("DELETE FROM profiles WHERE id = ?", u)
+        con.execute("DELETE FROM users WHERE id = ?", u)
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+    return _ok(deleted=True)
 
 
 def act_myposts(con, body, user_id):
@@ -1516,6 +1702,9 @@ ACTIONS = {
     "shorts": act_shorts, "short-post": act_short_post,
     "short-like": act_short_like, "short-view": act_short_view,
     "short-comments": act_short_comments, "short-comment": act_short_comment,
+    "change-password": act_change_password, "sessions": act_sessions,
+    "revoke-session": act_revoke_session, "export-data": act_export_data,
+    "delete-account": act_delete_account,
 }
 
 MOD_ACTIONS = {
@@ -1524,10 +1713,10 @@ MOD_ACTIONS = {
 }
 
 
-# ---------------- public API v1 (early access, read-only) ----------------
+# ---------------- public API v1 (free, waitlisted, read-only) ----------------
 # Keys are stored only as SHA-256 hashes. This surface returns active, public
-# content only: never private, held, restricted, or removed rows. It is still
-# "behind the scenes" — keys are issued by hand and nothing is billed yet.
+# content only: never private, held, restricted, or removed rows. The API is
+# completely free; access is waitlisted and keys are issued by hand.
 
 def validate_key(con, token):
     """Resolve an API key without storing the plaintext anywhere."""

@@ -387,9 +387,11 @@ class Handler(BaseHTTPRequestHandler):
         user_id = sess[0] if sess else None
         if not user_id and action not in api.PUBLIC_ACTIONS:
             return self._send(401, {"error": "auth required"})
+        token = self._bearer()
+        th = auth.token_hash(token) if token else None
         con = db.connect()
         try:
-            code, payload = api.handle(action, body, user_id, con)
+            code, payload = api.handle(action, body, user_id, con, token_hash=th)
             return self._send(code, payload)
         finally:
             con.close()
@@ -428,7 +430,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/v1/health":
             return self._send(200, {
                 "ok": True, "service": "sakinah-api", "version": "v1",
-                "status": "early-access",
+                "status": "free-waitlist",
+                "pricing": "free",
+                "access": "waitlisted — keys are issued by hand",
                 "endpoints": ["feed", "forum", "thread", "communities",
                               "community", "profile", "shorts"],
             }, extra={"Cache-Control": "no-store"})
@@ -437,7 +441,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(401, {
                 "error": "API key required",
                 "request_access": "/#api",
-                "plans": ["starter", "studio", "scale"],
+                "pricing": "free",
+                "access": "waitlisted — keys are issued by hand",
             }, extra={"Cache-Control": "no-store"})
         con = db.connect()
         try:

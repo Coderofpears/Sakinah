@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Sakinah API key tool — issue, list, and revoke /api/v1 keys.
 
-The API surface is real but still early access: keys are issued by hand, there
-is no checkout or metering, and the plaintext key is shown exactly once.
+The API is completely free and waitlisted: keys are issued by hand from the
+request list, there is no checkout or metering, and the plaintext key is
+shown exactly once.
 
-Usage (on the Pi, from /home/user/sakinah):
+Usage (on the server, from the app directory):
 
-  python3 api_keys.py issue --name "alice" --plan starter
+  python3 api_keys.py issue --name "alice" --plan free
   python3 api_keys.py list
   python3 api_keys.py revoke --id <key-id>
   python3 api_keys.py revoke --key <plaintext-key>
@@ -23,7 +24,7 @@ import sys
 import db
 from db import new_id, now_iso
 
-PLANS = ("starter", "studio", "scale")
+PLANS = ("free",)
 
 
 def _hash(key):
@@ -31,7 +32,7 @@ def _hash(key):
 
 
 def issue(con, name, plan):
-    plan = plan if plan in PLANS else "starter"
+    plan = plan if plan in PLANS else "free"
     key = "sk-sakinah-" + secrets.token_urlsafe(32)
     kid = new_id()
     con.execute(
@@ -68,7 +69,7 @@ def main():
 
     p_issue = sub.add_parser("issue", help="create a key (shown once)")
     p_issue.add_argument("--name", default="", help="label for the key")
-    p_issue.add_argument("--plan", default="starter", choices=PLANS)
+    p_issue.add_argument("--plan", default="free", choices=PLANS)
 
     p_revoke = sub.add_parser("revoke", help="deactivate a key")
     p_revoke.add_argument("--id", dest="key_id", default="")

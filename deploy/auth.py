@@ -39,6 +39,11 @@ def verify_password(password, stored):
         return False
 
 
+def token_hash(token):
+    """SHA-256 of a session token — the stored form, safe to compare against."""
+    return hashlib.sha256((token or "").encode()).hexdigest()
+
+
 def new_token(con, user_id):
     """Create a session; returns the plaintext token to hand to the client."""
     token = secrets.token_urlsafe(32)

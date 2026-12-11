@@ -1,41 +1,50 @@
 # Sakinah - verbatim snapshot of the running Raspberry Pi
 
 This folder is a **byte-for-byte copy of the code actually running on
-`PiAgent` (10.0.0.227)** as of **2026-12-10**, release **Sakinah v4.2.0 -
+`PiAgent` (10.0.0.227)** as of **2026-12-11**, release **Sakinah v4.3.0 -
 Pi-native**. Hashes below were verified against the live files with
-`sha256sum` after the v4.2.0 deployment (salah reminders moved from a pinned
-card into the **Salah Reminders** account `@salah`, public search across posts,
-people, and communities, a Privacy Policy beside the Terms of Service,
-moderated short comments, removal of production-frontend Pi references, and
-the LaunchGood spotlight relay staying outside the product repo).
+`sha256sum` after the v4.3.0 deployment. v4.2.0 moved salah reminders from a
+pinned card into the **Salah Reminders** account `@salah`, added public search
+across posts, people, and communities, a Privacy Policy beside the Terms of
+Service, moderated short comments, and removed production-frontend Pi
+references (the LaunchGood spotlight relay stays outside the product repo).
+v4.3.0 adds one-click hackathon judge demo accounts with real posts and
+shorts, expanded Settings (profile and default audience, password change,
+session list/revoke, JSON data export, password-confirmed delete account),
+and a completely free, waitlisted developer API.
 
 | File | Bytes | SHA-256 |
 |---|---|---|
-| `server.py` | 22,892 | `e2bcfaf44cc7cabcb9de359d9365aad6870d27238b8691d23e0356a22dc6cdeb` |
-| `api.py` | 72,829 | `3f36264a4ca2330117df26a7d56addb7b281c35c7f9dc384ac4fea3427c1ef2a` |
+| `server.py` | 23,143 | `fc0c745cdca1a4ebb261c61582e58cd2d1db2f2878e6689688bf6b6a20a3103c` |
+| `api.py` | 81,662 | `5b1853e6f5f620eef7fee648191e77839a1321867d9cbc8743d9f3a898771c26` |
 | `salah.py` | 4,694 | `6130a73c1aee38ccd5cde3f9c4ae759c86e286413b4696b14ad6dc0cfb7d5842` |
-| `auth.py` | 2,795 | `05fe3462731335db87c36c48902b237854e680302ea6447c6d6d5311b3b29f4d` |
-| `db.py` | 12,706 | `ebccb6b137dafe8a4e3500800b4a50b6134a2de58fdc4accf48a17598ab6f2f4` |
+| `auth.py` | 2,965 | `78510878db7188b94801baa8938cb45f90eea63de297c96fd7aa92878476f57d` |
+| `db.py` | 12,995 | `8118e423a7c1c2c3a7a398b122b77989bb1aacf9e8d021c96822aa98b6bd9dd8` |
 | `moderation.py` | 7,146 | `b1206c4ad0af6107cb13897507d1ca6871b2cf0b652469a38b2bd56c3058e11c` |
 | `ai.py` | 9,486 | `c12d3495779e479132b46b150f024f12b7321d2d26f483761d16d3f2c31a6c06` |
 | `seed.py` | 1,288 | `c79fc806a0c38cdc70851ed8fb3f7c1e00487f2c3dc5c9fdf1848ae6cfe72cc6` |
 | `seed_vast.py` | 52,466 | `d4586994c0a2a66e0a8e8d1613ed372ca70aebbb57dddb71e76dec3718e2f80d` |
-| `api_keys.py` | 3,562 | `a782c8a6b535c13bf7562cdcb108499a4d9c0e16d9a03639ce0b19a26845fe50` |
+| `api_keys.py` | 3,552 | `a14a0aa18fc64d517079c89fb3b9fce32b70f92e94cf6f95c723be78980c9c29` |
 | `sakinah.service` | 622 | `aab924d815b5f94a1b6fe752cbb76cf0838a4b0a99152b612eb7ac49a190b400` |
-| `www/index.html` | 176,490 | `a5edeb53a47c1761c83da621da49debe221e5a8ec1a922a0be5a3f0b46c7be71` |
+| `www/index.html` | 186,146 | `d2d6bb2f65821fc83efba85c51f02a4ce3d5e3a6367d73c6737e9cd3e234ca22` |
 
-`sakinah.service`, `auth.py`, `moderation.py`, `ai.py`, `seed.py`,
-`seed_vast.py`, and `api_keys.py` are unchanged from v4.0.0. `db.py` is
-unchanged from v4.1.0, which added the `short_comments` table and its indexes.
-v4.2.0 adds `salah.py` (locked service account, deterministic daily posts,
-legacy feed payload); the `search` and `person` actions plus startup reminder
-generation to `api.py` and `server.py`; and the search bar/results, public
-profile view, Privacy Policy, and removal of the pinned salah card to
+`sakinah.service`, `moderation.py`, `ai.py`, `seed.py`, and `seed_vast.py` are
+unchanged from v4.0.0. v4.1.0 added the `short_comments` table and its indexes
+to `db.py`. v4.2.0 adds `salah.py` (locked service account, deterministic daily
+posts, legacy feed payload); the `search` and `person` actions plus startup
+reminder generation to `api.py` and `server.py`; and the search bar/results,
+public profile view, Privacy Policy, and removal of the pinned salah card to
 `www/index.html`. A post-deployment fix scoped community feeds in SQL so a
 community page returns its own posts past the global recency cap, and the
 short-comment timestamp now reads `· 1 hour ago` instead of running into the
-display name. The product still ships without bots: the LaunchGood spotlight is
-a separate API client in `D:\Sakinah-Bots`, not a product feature.
+display name. v4.3.0 adds `profiles.default_audience` to `db.py`,
+`auth.token_hash`, the `change-password` / `sessions` / `revoke-session` /
+`export-data` / `delete-account` actions to `api.py`, session-hash threading
+and free-waitlist health fields to `server.py`, the single free tier to
+`api_keys.py`, and the judge card plus expanded Settings to `www/index.html`
+(`demo_content.py` in `deploy/` set the judge logins and demo posts at deploy
+time). The product still ships without bots: the LaunchGood spotlight is a
+separate API client in `D:\Sakinah-Bots`, not a product feature.
 
 The live site (`https://sakinah.clankerresearch.org/`) serves the exact
 `www/index.html` bytes above (Cloudflare `no-transform` prevents injection).
@@ -47,6 +56,8 @@ Not included:
   `*.pre-bot-retire-*` backups) - local SQLite database, owner-only.
 - `_retire_bots.py`, `_wipe_content.py` - one-off operational helpers,
   gitignored and not part of the served product.
+- `demo_content.py` - one-off v4.3.0 deploy helper (judge accounts and demo
+  posts/shorts); kept in `deploy/`, run once, not part of the running service.
 - `__pycache__/` - generated at runtime.
 - `/home/user/sakinah-bots/` - the separate demo bot service (its own
   repository, systemd unit `sakinah-bots`, not part of the product).
