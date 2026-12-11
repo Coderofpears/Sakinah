@@ -377,18 +377,28 @@ button.rail-profile:hover{background:var(--soft-2)}
   .api-form .row select{flex-basis:100%}
   .msgs{max-height:none}
 }
-/* ---------- salah reminders in the feed ---------- */
-.salah-card{background:linear-gradient(155deg,#fbf7ea,#eef7f1 72%);border:1px solid #eadfbe;border-radius:var(--r);box-shadow:var(--shadow);padding:15px 17px}
-.salah-head{display:flex;align-items:center;gap:8px;color:#7a5a14}
-.salah-head .ic{width:18px;height:18px;color:#a87b1f}
-.salah-head b{font-family:var(--serif);font-size:17px;letter-spacing:-.2px;color:var(--green)}
-.salah-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin-top:11px}
-.salah-item{background:rgba(255,255,255,.7);border:1px solid #e6e0ca;border-radius:10px;padding:8px 7px;min-width:0}
-.salah-item b{display:block;font-size:12.5px;color:var(--green);line-height:1.25}
-.salah-item span{display:block;font-size:10.5px;color:var(--muted);margin-top:1px}
-.salah-item p{font-size:10.5px;color:var(--muted);line-height:1.4;margin-top:5px}
-.salah-note{font-size:11.5px;color:var(--muted);line-height:1.5;margin-top:9px}
-@media(max-width:700px){.salah-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.salah-item:last-child{grid-column:1/-1}}
+/* ---------- search ---------- */
+.tb-search{display:flex;align-items:center;gap:6px;height:38px;width:190px;padding:0 10px;background:var(--soft-2);border:1px solid var(--line);border-radius:999px}
+.tb-search .ic{width:16px;height:16px;color:var(--muted);flex:none}
+.tb-search input{min-height:0;height:34px;padding:0;border:0;background:transparent;font-size:13px;width:100%}
+.tb-search input:focus{outline:none}
+.tb-search-icon{display:none}
+.search-bar{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.search-bar .ic{width:19px;height:19px;color:var(--muted);flex:none}
+.search-bar input{min-height:0;border:0;background:transparent;padding:7px 2px;font-size:15px;width:100%}
+.search-bar input:focus{outline:none}
+.search-group{display:flex;flex-direction:column;gap:2px}
+.search-person{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-top:1px solid var(--line-2);background:none;padding:10px 2px;min-height:52px}
+.search-person:first-of-type{border-top:0}
+.search-person:hover{background:var(--soft-2)}
+.search-person .avatar{width:38px;height:38px;flex:none}
+.search-person b{display:block;font-size:13.5px;line-height:1.3}
+.search-person .tiny{line-height:1.35;margin-top:1px}
+.search-count{font-size:11.5px;color:var(--muted);font-weight:600}
+.author-link{border:0;background:none;padding:0;min-height:0;font:inherit;color:inherit;text-align:left}
+.author-link:hover b{text-decoration:underline;text-underline-offset:2px}
+.person-note{font-size:13px;color:var(--muted);line-height:1.6}
+@media(max-width:700px){.tb-search{display:none}.tb-search-icon{display:flex}}
 
 /* ---------- legal ---------- */
 .auth-legal{font-size:11.5px;color:var(--muted);line-height:1.55;margin-top:12px;text-align:center}
@@ -491,6 +501,7 @@ button.rail-profile:hover{background:var(--soft-2)}
 <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
 <symbol id="i-flag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4c5-2 9 2 14 0v9c-5 2-9-2-14 0"/></symbol>
 <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></symbol>
 <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></symbol>
 <symbol id="i-sparkle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
@@ -542,7 +553,7 @@ button.rail-profile:hover{background:var(--soft-2)}
         <button class="btn primary" id="auth-submit" style="flex:1">Log in</button>
         <button class="btn ghost" id="auth-toggle" style="flex:1">Create account</button>
       </div>
-      <div class="auth-legal">By continuing, you agree to the <button type="button" class="link" data-go="terms">Terms of Service</button>.</div>
+      <div class="auth-legal">By continuing, you agree to the <button type="button" class="link" data-go="terms">Terms of Service</button> and the <button type="button" class="link" data-go="privacy">Privacy Policy</button>.</div>
     </div>
   </div>
 </div>
@@ -553,7 +564,7 @@ button.rail-profile:hover{background:var(--soft-2)}
 <script>
 "use strict";
 // ================= config, state, helpers =================
-const VERSION = "Sakinah v4.1.0";
+const VERSION = "Sakinah v4.2.0";
 const AI = { on: false, reachable: false, status: null };
 const ATT_KEY = "sakinah_feed_seconds";
 const ATT = { seconds: Math.max(0, Number(sessionStorage.getItem(ATT_KEY) || 0) || 0) };
@@ -571,6 +582,8 @@ let S = {
   feedMode: "foryou",
   commId: null,
   convId: null,
+  searchQ: "",
+  personName: null,
   unread: 0,
   railData: null,
   forum: { threads: [], communities: [], stats: {}, q: "", comm: "" },
@@ -818,11 +831,18 @@ function renderChrome() {
     : [["feed", "Feed", "home"], ["shorts", "Shorts", "shorts"], ["communities", "Communities", "users"], ["forum", "Forum", "chat"], ["events", "Events", "calendar"]];
   $("#tb-center").innerHTML = topNav.map(([k, l, i]) =>
     '<button class="tnav ' + (S.view === k ? "on" : "") + '" data-go="' + k + '" aria-label="' + l + '" title="' + l + '">' + ic(i) + "<span>" + l + "</span></button>").join("");
-  $("#tb-actions").innerHTML = member
+  const searchMarkup = '<form class="tb-search" id="tb-search" role="search">' + ic("search") +
+    '<input id="tb-q" type="search" placeholder="Search Sakinah" aria-label="Search Sakinah" autocomplete="off" value="' + esc(S.view === "search" ? (S.searchQ || "") : "") + '"></form>' +
+    '<button class="icon-btn tb-search-icon" id="btn-search" title="Search" aria-label="Search">' + ic("search") + '</button>';
+  $("#tb-actions").innerHTML = searchMarkup + (member
     ? '<button class="icon-btn" id="btn-msg" title="Messages" aria-label="Messages">' + ic("chat") + '<span class="dot" id="msg-dot" style="display:none"></span></button>' +
       '<button class="icon-btn" id="btn-set" title="Settings" aria-label="Settings">' + ic("gear") + '</button>' +
       '<button class="avatar-btn" id="btn-me" title="Your space" aria-label="Your space"><span class="avatar sm" id="hdr-avatar" style="background:' + esc(color) + '">' + esc(initials(name)) + '</span></button>'
-    : '<button class="btn ghost sm" id="tb-login">Log in</button><button class="btn primary sm" id="tb-join">Join</button>';
+    : '<button class="btn ghost sm" id="tb-login">Log in</button><button class="btn primary sm" id="tb-join">Join</button>');
+  const searchForm = $("#tb-search");
+  if (searchForm) searchForm.onsubmit = e => { e.preventDefault(); openSearch($("#tb-q").value); };
+  const searchBtn = $("#btn-search");
+  if (searchBtn) searchBtn.onclick = () => openSearch(S.searchQ || "");
   if (member) {
     $("#btn-msg").onclick = () => go("messages");
     $("#btn-set").onclick = () => go("settings");
@@ -839,13 +859,14 @@ function renderChrome() {
   } else {
     left += '<div class="rail-profile"><span class="avatar" style="background:#2f8f6d">S</span><div style="min-width:0"><b>Guest reader</b><div class="tiny muted">Public feed · no account</div></div></div>';
   }
-  left += '<div class="rail-menu">' + railLink("feed", "Feed", "home") + railLink("shorts", "Shorts", "shorts") + railLink("communities", "Communities", "users") + railLink("forum", "Forum", "chat") + railLink("events", "Events", "calendar");
+  left += '<div class="rail-menu">' + railLink("feed", "Feed", "home") + railLink("search", "Search", "search") + railLink("shorts", "Shorts", "shorts") + railLink("communities", "Communities", "users") + railLink("forum", "Forum", "chat") + railLink("events", "Events", "calendar");
   if (member) left += railLink("messages", "Messages", "chat") + railLink("portal", "Your space", "moon");
   left += '</div><div class="rail-sep"></div><div class="rail-menu">';
   if (member) left += railLink("settings", "Settings", "gear");
   if (staff) left += railLink("moderation", "Moderation", "scales");
   left += railLink("api", "Developer API", "code");
   left += railLink("terms", "Terms of Service", "shield");
+  left += railLink("privacy", "Privacy Policy", "lock");
   left += "</div>";
   if (!member) {
     left += '<div class="rail-cta"><b>Make it yours</b><p>Join to post, reply, save, follow, and message — with consent-based audiences and no attention traps.</p><button class="btn primary block" id="rail-join">Join Sakinah</button><button class="btn ghost block" id="rail-login" style="margin-top:7px">Log in</button></div>';
@@ -886,6 +907,9 @@ function renderView() {
     case "moderation": return renderModeration();
     case "settings": return renderSettings();
     case "terms": return renderTerms();
+    case "privacy": return renderPrivacy();
+    case "search": return renderSearch();
+    case "person": return renderPerson(S.personName);
     default: return renderFeed();
   }
 }
@@ -903,6 +927,20 @@ function go(view) {
   window.scrollTo(0, 0);
   const m = $("#main"); if (m) m.focus({ preventScroll: true });
 }
+function openSearch(q) {
+  S.searchQ = String(q || "").trim();
+  S.view = "search"; S.commId = null; S.convId = null; S.threadId = null;
+  renderChrome();
+  renderSearch();
+  window.scrollTo(0, 0);
+}
+function openPerson(username) {
+  S.personName = String(username || "").trim().replace(/^@/, "");
+  S.view = "person"; S.commId = null; S.convId = null; S.threadId = null;
+  renderChrome();
+  renderPerson(S.personName);
+  window.scrollTo(0, 0);
+}
 function openCommunity(id) { S.commId = id; S.view = "community"; renderChrome(); renderCommunity(id); window.scrollTo(0, 0); }
 function openThread(id) { S.threadId = id; S.view = "thread"; renderChrome(); renderThread(id); window.scrollTo(0, 0); }
 function openConversation(id) {
@@ -916,6 +954,7 @@ function enterApp() {
   $("#app").style.display = "";
   document.body.classList.add("in-app");
   S.view = "feed"; S.commId = null; S.convId = null;
+  S.searchQ = ""; S.personName = null;
   renderChrome();
   renderView();
   loadRailData();
@@ -984,26 +1023,6 @@ const MODE_DESC = {
   popular: "Ranked by genuine engagement only — likes and discussion. No controversy, no urgency signals.",
   branchout: "Public posts from people and communities outside your circle. Recommendation permission and audience rules always apply."
 };
-const SALAH_REMINDERS = {
-  title: "Salah reminders",
-  note: "Times vary by location. Your local mosque or prayer app has the exact times for today.",
-  prayers: [
-    { name: "Fajr", window: "Dawn", note: "Begin the day with intention before the feed begins." },
-    { name: "Dhuhr", window: "Midday", note: "Step away at the middle of the day. The scroll will wait." },
-    { name: "Asr", window: "Afternoon", note: "A pause in the afternoon resets more than it interrupts." },
-    { name: "Maghrib", window: "Sunset", note: "Put the phone down for a few minutes when the day closes." },
-    { name: "Isha", window: "Night", note: "End the day gently. Leave the feed unfinished if you need to." }
-  ]
-};
-function salahCardHtml() {
-  const s = SALAH_REMINDERS;
-  return '<section class="salah-card" aria-label="Salah reminders">' +
-    '<div class="salah-head">' + ic("moon") + '<b>' + esc(s.title) + '</b></div>' +
-    '<div class="salah-grid">' + s.prayers.map(p =>
-      '<div class="salah-item"><b>' + esc(p.name) + '</b><span>' + esc(p.window) + '</span><p>' + esc(p.note) + '</p></div>'
-    ).join("") + '</div>' +
-    '<div class="salah-note">' + esc(s.note) + '</div></section>';
-}
 function skeletonHtml(n) {
   let s = "";
   for (let i = 0; i < n; i++) s += '<div class="card skeleton"><div class="sk-head"><div class="sk-avatar"></div><div style="flex:1"><div class="sk-line w40"></div><div class="sk-line w70"></div></div></div><div class="sk-line"></div><div class="sk-line w90"></div></div>';
@@ -1025,7 +1044,7 @@ function renderFeed() {
       '<div class="tiny muted composer-note">Audience is consent: public, connections, or only you. No boosted reach.</div></section>'
     : '<section class="card guest-banner"><div class="row"><span class="guest-mark">' + '<svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg>' + '</span><div style="min-width:0"><b>You are reading as a guest</b><div class="tiny muted">Public posts are open to everyone. Join to post, reply, save, and follow.</div></div></div><div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn primary" data-open-auth="signup">Join free</button><button class="btn ghost" data-open-auth="login">Log in</button></div></section>';
   $("#main").innerHTML = '<div class="view">' + composer +
-    '<div id="ev-slot"></div><div id="salah-slot">' + salahCardHtml() + '</div><div id="attention-slot">' + attentionCardHtml() + '</div>' +
+    '<div id="ev-slot"></div><div id="attention-slot">' + attentionCardHtml() + '</div>' +
     '<div class="feed-tabs" role="tablist" aria-label="Feed views">' + MODES.map(m => '<button class="' + (S.feedMode === m[0] ? "on" : "") + '" data-f="' + m[0] + '" role="tab" aria-selected="' + (S.feedMode === m[0]) + '">' + m[1] + "</button>").join("") + "</div>" +
     '<div class="tiny muted mode-desc">' + esc(MODE_DESC[S.feedMode] || "") + "</div>" +
     '<div id="feed-list" class="feed-list">' + skeletonHtml(2) + '<div id="feed-sentinel" class="feed-sentinel"></div></div></div>';
@@ -1137,9 +1156,10 @@ function postHtml(p) {
     : "";
   return '<article class="card post ' + (p.type === "fundraiser" ? "fundraiser" : "") + '" data-post="' + p.id + '">' +
     '<div class="post-head"><div class="avatar" style="background:' + esc(a.avatar_color || "#14532d") + '">' + esc(initials(a.display_name)) + '</div>' +
-    '<div class="post-meta"><div class="post-name"><b>' + esc(a.display_name || "Member") + "</b>" + (a.is_bot ? '<span class="chip bot">bot</span>' : "") + '<span class="uname">@' + esc(a.username || "") + '</span></div>' +
+    '<div class="post-meta"><div class="post-name"><button class="author-link" data-person="' + esc(a.username || "") + '"><b>' + esc(a.display_name || "Member") + "</b></button>" + (a.is_bot ? '<span class="chip bot">bot</span>' : "") + '<span class="uname">@' + esc(a.username || "") + '</span></div>' +
     '<div class="post-sub"><span title="' + esc(fmtTime(p.created_at)) + '">' + esc(relTime(p.created_at)) + "</span><span>·</span>" +
     (p.type === "fundraiser" ? '<span class="chip gold">Fundraising spotlight</span>' : "") +
+    (p.type === "salah" ? '<span class="chip rec">Salah reminder</span>' : "") +
     (p.community ? '<span class="chip rec">' + esc(((p.community.icon || "") + " " + p.community.name).trim()) + "</span>" : "") +
     '<span class="chip">' + esc(aud) + "</span></div></div></div>" +
     '<div class="post-text">' + linkify(p.text) + "</div>" + why +
@@ -1313,7 +1333,7 @@ function shortCardHtml(s) {
 function shortCmHtml(c) {
   const a = c.author || {};
   return '<div class="short-cm"><span class="avatar" style="background:' + esc(a.avatar_color || "#14532d") + '">' + esc(initials(a.display_name)) + '</span>' +
-    '<div class="short-cm-body"><b>' + esc(a.display_name || "Member") + '</b><span class="when">' + esc(relTime(c.created_at)) + '</span><div>' + esc(c.text) + '</div></div></div>';
+    '<div class="short-cm-body"><b>' + esc(a.display_name || "Member") + '</b><span class="when">· ' + esc(relTime(c.created_at)) + '</span><div>' + esc(c.text) + '</div></div></div>';
 }
 
 function renderShortComments(panel, comments, shortId, card) {
@@ -1586,7 +1606,7 @@ async function renderThread(id) {
     if (!wrap) return;
     wrap.innerHTML = '<article class="card post" data-post="' + esc(p.id) + '">' +
       '<div class="post-head"><div class="avatar" style="background:' + esc(a.avatar_color || "#14532d") + '">' + esc(initials(a.display_name)) + '</div>' +
-      '<div class="post-meta"><div class="post-name"><b>' + esc(a.display_name || "Member") + "</b>" + (a.is_bot ? '<span class="chip bot">bot</span>' : "") + '<span class="uname">@' + esc(a.username || "") + '</span></div>' +
+      '<div class="post-meta"><div class="post-name"><button class="author-link" data-person="' + esc(a.username || "") + '"><b>' + esc(a.display_name || "Member") + "</b></button>" + (a.is_bot ? '<span class="chip bot">bot</span>' : "") + '<span class="uname">@' + esc(a.username || "") + '</span></div>' +
       '<div class="post-sub">' + (p.community ? '<span class="chip rec">' + esc(((p.community.icon || "") + " " + p.community.name).trim()) + "</span>" : "") +
       '<span title="' + esc(fmtTime(p.created_at)) + '">' + esc(relTime(p.created_at)) + "</span></div></div></div>" +
       '<div class="post-text">' + esc(p.text) + "</div>" +
@@ -1930,6 +1950,104 @@ async function modTab(tab) {
   }
 }
 
+// ================= search & public profiles =================
+let searchSeq = 0, personSeq = 0;
+function searchPersonHtml(p) {
+  return '<button class="search-person" data-person="' + esc(p.username) + '">' +
+    '<span class="avatar" style="background:' + esc(p.avatar_color || "#14532d") + '">' + esc(initials(p.display_name)) + "</span>" +
+    '<span style="min-width:0"><b>' + esc(p.display_name || p.username) + '</b>' +
+    '<span class="tiny muted" style="display:block">@' + esc(p.username || "") +
+    (p.public_posts ? " · " + Number(p.public_posts) + " public posts" : "") + "</span>" +
+    (p.bio ? '<span class="tiny muted" style="display:block">' + esc(p.bio) + "</span>" : "") +
+    "</span></button>";
+}
+function renderSearch() {
+  const box = $("#main"); if (!box) return;
+  const q = S.searchQ || "";
+  box.innerHTML = '<div class="view"><div class="view-head"><div><h1>Search</h1><div class="sub">Posts, people, and communities. Public content only.</div></div></div>' +
+    '<form class="search-bar" id="search-form" role="search">' + ic("search") +
+    '<input id="search-q" type="search" placeholder="Search Sakinah" aria-label="Search Sakinah" autocomplete="off" value="' + esc(q) + '">' +
+    '<button class="btn primary sm" type="submit">Search</button></form>' +
+    '<div id="search-results"></div></div>';
+  $("#search-form").onsubmit = e => {
+    e.preventDefault();
+    S.searchQ = $("#search-q").value.trim();
+    runSearch();
+  };
+  const input = $("#search-q");
+  if (!q && input) setTimeout(() => input.focus(), 0);
+  const out = $("#search-results");
+  if (q.length < 2) out.innerHTML = '<div class="card empty-state">Type at least two characters. Search finds post text, display names, bios, and community descriptions.</div>';
+  else runSearch();
+}
+async function runSearch() {
+  const q = S.searchQ || "";
+  const out = $("#search-results"); if (!out) return;
+  if (q.length < 2) {
+    out.innerHTML = '<div class="card empty-state">Type at least two characters.</div>';
+    return;
+  }
+  const seq = ++searchSeq;
+  out.innerHTML = '<div class="card empty-state"><span class="spinner"></span> Searching.</div>';
+  try {
+    const j = await api("search", { q });
+    if (seq !== searchSeq || S.view !== "search") return;
+    const people = j.people || [], comms = j.communities || [], posts = j.posts || [];
+    if (!people.length && !comms.length && !posts.length) {
+      out.innerHTML = '<div class="card empty-state"><b>No matches for "' + esc(q) + '".</b><div class="tiny" style="margin-top:4px">Try a shorter word, a username without @, or a community topic.</div></div>';
+      return;
+    }
+    let html = "";
+    if (people.length) html += '<section class="card"><div class="rail-title">' + ic("users") + 'People <span class="search-count">' + people.length + '</span></div>' + people.map(searchPersonHtml).join("") + "</section>";
+    if (comms.length) html += '<section class="card"><div class="rail-title">' + ic("globe") + 'Communities <span class="search-count">' + comms.length + '</span></div>' +
+      comms.map(c => '<button class="rail-sub" data-open-comm="' + esc(c.id) + '"><span class="avatar sm" style="background:var(--soft);color:var(--green)">' + esc(c.icon || "??") + '</span><span style="min-width:0;text-align:left"><b class="small" style="display:block">' + esc(c.name) + '</b><span class="tiny muted">' + esc(c.description || "") + '</span></span><span class="spacer"></span><span class="chip">' + Number(c.members || 0) + ' members</span></button>').join("") + "</section>";
+    if (posts.length) html += '<section class="search-group"><div class="tiny muted" style="padding:0 3px 2px">Posts <span class="search-count">' + posts.length + '</span></div><div class="feed-list">' + posts.map(postHtml).join("") + "</div></section>";
+    out.innerHTML = html;
+  } catch (e) {
+    if (seq !== searchSeq) return;
+    out.innerHTML = '<div class="card empty-state">Search failed: ' + esc(e.message) + "</div>";
+  }
+}
+async function renderPerson(username) {
+  const box = $("#main"); if (!box) return;
+  const uname = String(username || "").replace(/^@/, "");
+  box.innerHTML = '<div class="view"><div class="view-head"><div><h1>Profile</h1><div class="sub">@' + esc(uname) + '</div></div></div><div class="card empty-state"><span class="spinner"></span> Loading profile.</div></div>';
+  const seq = ++personSeq;
+  try {
+    const j = await api("person", { username: uname });
+    if (seq !== personSeq || S.view !== "person") return;
+    const p = j.profile || {}, posts = j.posts || [];
+    const mine = S.user && p.id === S.user.id;
+    let actions = "";
+    if (!S.user) actions = '<button class="btn sm" data-open-auth="login">Log in to follow</button>';
+    else if (mine) actions = '<button class="btn sm ghost" data-go="portal">Edit your profile</button>';
+    else actions = '<button class="btn sm" id="person-follow">' + (j.following ? "Following" : "Follow") + '</button><button class="btn sm ghost" data-msg="' + esc(p.id) + '">Message</button>';
+    const interests = (p.interests || []).map(i => '<span class="chip rec">' + esc(i) + '</span>').join(" ");
+    box.innerHTML = '<div class="view"><div class="row"><button class="btn ghost sm" data-go="search">' + ic("back") + ' Search</button><span class="spacer"></span><span class="tiny muted">' + Number(p.public_posts || 0) + ' public post' + (Number(p.public_posts || 0) === 1 ? "" : "s") + '</span></div>' +
+      '<section class="card profile-card-portal"><span class="avatar lg" style="background:' + esc(p.avatar_color || "#14532d") + '">' + esc(initials(p.display_name)) + "</span>" +
+      '<div style="min-width:0;flex:1"><h2 style="font-size:20px">' + esc(p.display_name || p.username) + '</h2>' +
+      '<div class="tiny muted">@' + esc(p.username || "") + " · " + esc(p.role || "member") + (p.is_bot ? ' · <span class="chip bot">bot</span>' : "") + '</div>' +
+      (p.bio ? '<p class="person-note" style="margin-top:7px">' + esc(p.bio) + '</p>' : "") +
+      (interests ? '<div class="row" style="gap:5px;flex-wrap:wrap;margin-top:9px">' + interests + '</div>' : "") +
+      '<div class="row" style="margin-top:12px;flex-wrap:wrap">' + actions + '</div></div></section>' +
+      '<div class="feed-list">' + (posts.length ? posts.map(postHtml).join("") : '<div class="card empty-state">No public posts yet.</div>') + '</div></div>';
+    const fb = $("#person-follow");
+    if (fb) fb.onclick = () => guard(async () => {
+      fb.disabled = true;
+      try {
+        const r = await api("follow", { target: p.id });
+        fb.textContent = r.following ? "Following" : "Follow";
+        toast(r.following ? "Following " + (p.display_name || p.username) + "." : "Unfollowed.");
+      } catch (e) { toast(e.message, true); }
+      fb.disabled = false;
+    });
+    window.scrollTo(0, 0);
+  } catch (e) {
+    if (seq !== personSeq || S.view !== "person") return;
+    box.innerHTML = '<div class="view"><div class="view-head"><div><h1>Profile</h1><div class="sub">@' + esc(uname) + '</div></div></div><div class="card empty-state">' + esc(e.message) + "</div></div>";
+  }
+}
+
 // ================= terms of service =================
 function renderTerms() {
   const box = $("#main");
@@ -1949,8 +2067,30 @@ function renderTerms() {
     '<h2>11. Disclaimers</h2><p>Sakinah is provided "as is" and "as available". To the extent the law allows, we disclaim implied warranties of merchantability, fitness for a particular purpose, and non-infringement. We do not promise uninterrupted or error-free operation, or that content is accurate. Nothing in these terms limits rights you have under mandatory consumer law.</p>' +
     '<h2>12. Limitation of liability</h2><p>To the extent the law allows, Sakinah is not liable for indirect, incidental, special, consequential, or punitive loss, or for lost data, profits, or goodwill arising from your use of the service. Our total liability for a claim relating to the service is limited to the greater of the amount you paid us in the twelve months before the claim (if any) or USD 50.</p>' +
     '<h2>13. Changes</h2><p>We may update these terms. If a change is material, we will give reasonable notice on the service or by email before it takes effect. Continuing to use Sakinah after that means you accept the updated terms.</p>' +
-    '<h2>14. Contact</h2><p>Questions, notices, and legal requests: <a href="mailto:legal@clankerresearch.org">legal@clankerresearch.org</a>. This is also the address for copyright or privacy complaints.</p>' +
-    '<div class="row" style="margin-top:18px"><button class="btn ghost sm" data-go="feed">Back to the feed</button><span class="spacer"></span><span class="tiny muted">Sakinah v4.1.0</span></div></section></div>';
+    '<h2>14. Privacy</h2><p>The <button type="button" class="link" data-go="privacy">Privacy Policy</button> explains what data Sakinah collects, why, and the choices you have. It forms part of these terms.</p>' +
+    '<h2>15. Contact</h2><p>Questions, notices, and legal requests: <a href="mailto:legal@clankerresearch.org">legal@clankerresearch.org</a>. This is also the address for copyright or privacy complaints.</p>' +
+    '<div class="row" style="margin-top:18px"><button class="btn ghost sm" data-go="feed">Back to the feed</button><button class="btn ghost sm" data-go="privacy">Privacy Policy</button><span class="spacer"></span><span class="tiny muted">' + esc(VERSION) + '</span></div></section></div>';
+}
+
+// ================= privacy policy =================
+function renderPrivacy() {
+  const box = $("#main");
+  if (!box) return;
+  box.innerHTML = '<div class="view"><div class="view-head"><div><h1>Privacy Policy</h1><div class="sub">What Sakinah collects, why, and the control you keep.</div></div></div>' +
+    '<section class="card legal-doc"><div class="legal-meta"><b>Effective 10 December 2026.</b> This policy covers the Sakinah website and public API. It describes the current build; if the service changes in a way that matters, the policy will be updated first.</div>' +
+    '<h2>1. Who is responsible</h2><p>Sakinah is operated as an independent project. For privacy questions, access requests, or deletion, contact <a href="mailto:legal@clankerresearch.org">legal@clankerresearch.org</a>.</p>' +
+    '<h2>2. What we collect</h2><ul><li><b>Account data</b> - email address, display name, username, bio, interests, avatar colour, role, and the time the account was created. Passwords are stored only as salted hashes, never in plain text.</li><li><b>Content</b> - posts, comments, short videos, messages, reports, and appeals you send through Sakinah, including the audience you chose.</li><li><b>Interactions</b> - likes, saves, follows, community memberships, and views needed to operate the service.</li><li><b>Moderation records</b> - decisions, reasons, audit entries, and case notes. These are kept so decisions can be reviewed and appealed.</li><li><b>Technical data</b> - session tokens, request time, requested path, and the IP address used for short-lived rate limiting; the browser stores your session token, cached profile, and feed timer in local storage.</li></ul>' +
+    '<h2>3. Why we use it</h2><p>To create and secure your account, show the content and audiences you asked for, run moderation and appeals, keep the service reliable, prevent abuse, and answer your requests. We do not sell personal data, build advertising profiles, or run third-party analytics or ad trackers.</p>' +
+    '<h2>4. AI moderation</h2><p>When an AI reviewer is configured, the text of a new <b>post</b> may be sent to our AI provider (OpenRouter) for a harm and benefit review before publication. Shorts and comments use local deterministic checks. Do not put anything in a post that you would not want processed for moderation. The AI verdict is advisory; held or removed content can be appealed.</p>' +
+    '<h2>5. Cookies and local storage</h2><p>Sakinah uses no advertising cookies. The browser stores a session token so you stay logged in, a cached display profile, and a session-only feed timer for the attention guard. Clearing site data logs you out and resets those values.</p>' +
+    '<h2>6. Sharing and processors</h2><p>We share only what is needed to run the service: Cloudflare provides the network tunnel, TLS, and email routing; OpenRouter may receive post text for moderation when enabled; LaunchGood campaign pages are linked but Sakinah does not send your account data to them. We may disclose data if the law requires it or to protect people from serious harm. Sakinah does not process donations.</p>' +
+    '<h2>7. Retention</h2><p>Account data and content stay while your account exists, unless you delete the content or ask us to delete the account. Sessions expire after 30 days. Moderation and audit records may be retained after content is removed so appeals and safety decisions remain reviewable. Backups, where taken for recovery, are removed when no longer needed.</p>' +
+    '<h2>8. Your choices and rights</h2><p>You can edit your profile, change an audience when posting, delete your own posts, and log out at any time. You may ask for a copy of your data, correction, deletion, or restriction, and you may object to processing. Email <a href="mailto:legal@clankerresearch.org">legal@clankerresearch.org</a>; we will respond within a reasonable period. You also have the right to complain to your local data protection authority.</p>' +
+    '<h2>9. Security</h2><p>Passwords are hashed, sessions are random and expiring, and the database is not directly exposed to the internet. No service is perfectly secure; use a unique password and tell us promptly if you believe your account is compromised.</p>' +
+    '<h2>10. Children</h2><p>Sakinah is not for children under 13. If you are between 13 and the age of digital consent where you live, use it only with permission from a parent or guardian. If we learn that a child below that age created an account, we will remove it.</p>' +
+    '<h2>11. Changes</h2><p>If this policy changes materially, we will give notice on the service or by email before the change takes effect. The effective date at the top always shows the current version.</p>' +
+    '<h2>12. Contact</h2><p>Privacy questions and requests: <a href="mailto:legal@clankerresearch.org">legal@clankerresearch.org</a>.</p>' +
+    '<div class="row" style="margin-top:18px"><button class="btn ghost sm" data-go="terms">Terms of Service</button><button class="btn ghost sm" data-go="feed">Back to the feed</button><span class="spacer"></span><span class="tiny muted">' + esc(VERSION) + '</span></div></section></div>';
 }
 
 // ================= settings =================
@@ -1981,9 +2121,9 @@ async function renderSettings() {
     '<div class="tiny muted" style="line-height:1.55">The guard tracks only time spent in the feed, pauses in background tabs, and resets per browser session. After 60 minutes each next page is deliberately delayed and cards arrive one at a time.</div></section>' +
     '<section class="card"><div class="rail-title">' + ic("shield") + "Moderation" + '</div><div class="tiny muted" style="line-height:1.6">Post decisions are graded by harm and benefit (N = H − 0.5·B). Held posts pause distribution; restricted posts stay out of recommendations; removed posts can be appealed from Your space. ' + (staff ? "As staff you also see the Moderation queue." : "Moderators are humans and their names are kept in the audit log.") + "</div>" +
     (staff ? '<div class="row" style="margin-top:9px"><button class="btn sm" data-go="moderation">Open moderation</button></div>' : "") + "</section>" +
-    '<section class="card"><div class="rail-title">' + ic("shield") + "Terms & contact</div>" +
-    '<div class="tiny muted" style="line-height:1.6">The Terms of Service explain content ownership, consent-based audiences, moderation, and fundraising disclosures.</div>' +
-    '<div class="row" style="margin-top:9px;flex-wrap:wrap"><button class="btn sm" data-go="terms">Read the Terms of Service</button><a class="btn sm ghost" href="mailto:legal@clankerresearch.org">legal@clankerresearch.org</a></div></section>' +
+    '<section class="card"><div class="rail-title">' + ic("shield") + "Terms, privacy & contact</div>" +
+    '<div class="tiny muted" style="line-height:1.6">The Terms of Service explain content ownership, consent-based audiences, moderation, and fundraising disclosures. The Privacy Policy explains what data is stored and why.</div>' +
+    '<div class="row" style="margin-top:9px;flex-wrap:wrap"><button class="btn sm" data-go="terms">Terms of Service</button><button class="btn sm" data-go="privacy">Privacy Policy</button><a class="btn sm ghost" href="mailto:legal@clankerresearch.org">legal@clankerresearch.org</a></div></section>' +
     '<section class="card"><div class="set-row"><span class="lbl">Build</span><span class="tiny muted" id="ver-line" title="Sakinah build">' + VERSION + "</span></div>" +
     '<div id="api-panel"></div></section></div>';
   $("#set-logout").onclick = () => {
@@ -2129,6 +2269,8 @@ document.addEventListener("click", e => {
   const t = e.target;
 
   if (t.closest("#app-brand")) { if (S.view !== "feed") go("feed"); else window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+  const personEl = t.closest("[data-person]");
+  if (personEl) { openPerson(personEl.dataset.person); return; }
   const authOpen = t.closest("[data-open-auth]");
   if (authOpen) { openAuth(authOpen.dataset.openAuth || "login"); return; }
   const join = t.closest("[data-join]");

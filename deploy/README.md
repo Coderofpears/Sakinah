@@ -4,10 +4,12 @@
 
 - **Public URL: https://sakinah.clankerresearch.org** (HTTPS, Cloudflare
   Universal SSL, HTTP/2).
-- **Current release: Sakinah v4.1.0 - Pi-native** - one self-contained
+- **Current release: Sakinah v4.2.0 - Pi-native** - one self-contained
   frontend, stdlib Python backend, local SQLite, forum, user-posted shorts with
-  moderated comments, salah reminders in the feed, a Terms of Service view, and
-  a real read-only API (`/api/v1`) behind hand-issued keys. The platform is
+  moderated comments, salah reminders published by the **Salah Reminders**
+  account (`@salah`) instead of a pinned card, public search across posts,
+  people, and communities, a Privacy Policy beside the Terms of Service, and a
+  real read-only API (`/api/v1`) behind hand-issued keys. The platform is
   seeded vast and neutral: 108 communities, 1,150+ posts, 53 member profiles,
   and 26 shorts. The product ships **without bots**; separate demo services
   (their own repository) drive gentle engagement and an occasional LaunchGood
@@ -582,22 +584,86 @@ schema change.
 - [x] `pi/` refreshed from the live files; `api.py`, `db.py`, and
       `www/index.html` are byte-identical to `deploy/` (see `pi/README.md`).
 
+## Verification record - 2026-12-10, v4.2.0
+
+Deployment was in-place: no DB reset, no schema change, and no new product
+dependency. Four product files were uploaded/added (`api.py`, `server.py`,
+`salah.py`, `www/index.html`); `sha256sum` on the Pi matched the local hashes.
+
+- [x] Pi hashes after the follow-up fixes: `api.py 3f36264a...c1ef2a`
+      (72,829 bytes), `server.py e2bcfaf4...c6cdeb` (22,892),
+      `salah.py 6130a73c...7d5842` (4,694),
+      `www/index.html a5edeb53...c7be71` (176,490). `py_compile` passed
+      before each restart; `sakinah.service` is **active** and `/ai/status`
+      reports the key configured.
+- [x] The **Salah Reminders** account exists as `@salah` (display name exact,
+      role `member`, `is_bot` 0, locked password hash, no login). It published
+      five deterministic posts for the local day (Fajr through Isha); repeat
+      feed/search requests create no duplicates. Each post uses
+      `type: "salah"`, carries the timezone-honest note, and exposes no
+      `moderation_*` field in a public payload.
+- [x] The pinned feed card is gone: the SPA contains no `salah-card` or
+      `salah-slot`, and reminders render as ordinary posts from the account
+      with a **Salah reminder** chip. The legacy five-prayer object remains in
+      `/api/feed` and `/api/v1/feed` for early API clients.
+- [x] Search is public: `POST /api/search` finds posts, people, and
+      communities; `%` and `_` are treated literally; held posts and
+      private-community content are excluded; queries shorter than two
+      characters return an empty 200. `POST /api/person` returns a public
+      profile plus its active public posts, and 404s an unknown username. The
+      topbar search form, rail Search link, results page, and clickable author
+      names are live.
+- [x] Privacy Policy is reachable from the auth dialog, the rail, the Terms
+      view, and the API page. It covers account/content/interaction/moderation
+      data, local storage, AI review through OpenRouter, Cloudflare and
+      LaunchGood processors, retention, rights, children, and
+      `legal@clankerresearch.org`. The Terms now link the policy and the SPA
+      reports **Sakinah v4.2.0**.
+- [x] Local suites pass: `_test_seed.py`, `_test_api.py` (salah account,
+      search escaping/visibility, person profile, community feed scoping, plus
+      the existing probes), `_test_http.py` (guest feed/search/person,
+      privacy/search/salah-free page checks), and the JS syntax check.
+- [x] Live browser pass at `https://sakinah.clankerresearch.org/` as
+      **Demo Human 1**: header search for `Fajr` returned the reminder post;
+      the author button opened `@salah` with five public posts; the Privacy
+      Policy rendered with the OpenRouter disclosure; no console errors. The
+      live HTML is byte-identical to `deploy/www/index.html`
+      (`a5edeb53...c7be71`, 176,490 bytes).
+- [x] Demo-capture regression pass: community pages could show zero posts
+      because `act_community` filtered the global latest 60 and `load_posts`
+      capped the pool globally at 300. `load_posts(..., community_id=)` now
+      scopes in SQL before the limit, so the live **Translation Notes**
+      community (`vast-c-033`) returns all 34 of its posts, and `_test_api.py`
+      asserts a community detail returns `min(count, 60)` of its own posts.
+      The short-comment timestamp now renders as `· 1 hour ago`, so it no
+      longer collides with the display name. Both files were re-uploaded,
+      `py_compile` passed, and `sakinah.service` restarted cleanly.
+- [x] Database at verification: users/profiles 67 (the 66 above plus the Salah
+      Reminders account), posts 1,197 (1 fundraiser + 5 salah), shorts 26,
+      `short_comments` 1, likes 1,131, comments 383, bookmarks 329, follows
+      250, memberships 480, `api_keys` 0, `bot_log` 0,
+      `PRAGMA integrity_check` = ok. Engagement counts move while the demo
+      service runs; the structural counts are the meaningful ones.
+- [x] `pi/` refreshed from the live files; all ten Python files, the service
+      unit, and `www/index.html` are byte-identical to `deploy/` (see
+      `pi/README.md`).
+
 ## App actions (frontend contract)
 
 `POST /api/<action>` where action is one of:
 `appeal-file, apirequest, bookmark, comment, comments, communities, community,
 conversations, events, feed, follow, forum, join, knowledge, like, me, messages,
-mycases, myposts, post, profile-update, read-messages, report, send-message,
-short-comment, short-comments, short-like, short-post, short-view, shorts,
-start-conversation, thread`.
+mycases, myposts, person, post, profile-update, read-messages, report, search,
+send-message, short-comment, short-comments, short-like, short-post, short-view,
+shorts, start-conversation, thread`.
 
 `POST /api/mod/<action>`: `appeals, queue, decide, appeal-decide, audit`
 (the last two are admin-only).
 
 Public (no session) actions are `feed, forum, thread, communities, community,
-knowledge, events, comments, apirequest, shorts, short-comments`. Every other
-action - including `short-post`, `short-like`, `short-view`, and
-`short-comment` - is gated and returns 401 for a guest.
+knowledge, events, comments, apirequest, shorts, short-comments, search,
+person`. Every other action - including `short-post`, `short-like`,
+`short-view`, and `short-comment` - is gated and returns 401 for a guest.
 
 Feed contract: page size 8, request `pass` + `seen` keys
 `pass + ":" + id`; response carries `total`, `offset`, `next_offset`,
@@ -607,6 +673,12 @@ from recommendation surfaces. Public payloads never include
 response does. Endless feed re-passes after the last page. For You and Branch
 Out carry `score` and `why`; a greedy diversity pass limits same-author and
 same-community streaks.
+
+Search contract: `POST /api/search` takes `q` (2-80 characters, optional
+leading `@`), and returns `people`, `communities`, and active public `posts`
+from public communities; SQL LIKE wildcards are escaped. `POST /api/person`
+takes `username` and returns the public profile, `following`, and its active
+public posts.
 
 `GET /api/v1/<endpoint>` endpoints are `health` (public), `feed`, `forum`,
 `thread`, `communities`, `community`, `profile`, and `shorts` (key required).
@@ -626,8 +698,10 @@ The six owner demo accounts are:
 **Demo Human 4**; `hassan` is the seeded moderator and `omar` is the owner
 account, so both keep their names. The six `@bots.sakinah.invalid` accounts
 belong to the separate demo service, not to these owner demos. The LaunchGood
-spotlight is a seventh, clearly-labelled service account
-(`launchgood_spotlight`), not a product account.
+spotlight is a separate, clearly-labelled service account
+(`launchgood_spotlight`), not a product account. The product's own **Salah
+Reminders** service account (`salah`) is created at startup, cannot log in,
+and is not part of the seeded demo humans.
 
 ## Troubleshooting
 

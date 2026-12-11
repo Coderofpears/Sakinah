@@ -1,17 +1,19 @@
 # Sakinah - verbatim snapshot of the running Raspberry Pi
 
 This folder is a **byte-for-byte copy of the code actually running on
-`PiAgent` (10.0.0.227)** as of **2026-12-10**, release **Sakinah v4.1.0 -
+`PiAgent` (10.0.0.227)** as of **2026-12-10**, release **Sakinah v4.2.0 -
 Pi-native**. Hashes below were verified against the live files with
-`sha256sum` after the v4.1.0 deployment (moderated short comments, salah
-reminders in the feed and `/api/v1`, a Terms of Service view, removal of the
-remaining production-frontend Pi references, and the LaunchGood spotlight
-relay staying outside the product repo).
+`sha256sum` after the v4.2.0 deployment (salah reminders moved from a pinned
+card into the **Salah Reminders** account `@salah`, public search across posts,
+people, and communities, a Privacy Policy beside the Terms of Service,
+moderated short comments, removal of production-frontend Pi references, and
+the LaunchGood spotlight relay staying outside the product repo).
 
 | File | Bytes | SHA-256 |
 |---|---|---|
-| `server.py` | 22,788 | `a9eb3b1777f5b15f039dbe72f6d677b750e9f4515284e8df0fce5e7389e6cc24` |
-| `api.py` | 67,080 | `d7ddc68f6a991ab4714c35b913579ab0f8f3cd62b0d6beb92b985e2eee00f14a` |
+| `server.py` | 22,892 | `e2bcfaf44cc7cabcb9de359d9365aad6870d27238b8691d23e0356a22dc6cdeb` |
+| `api.py` | 72,829 | `3f36264a4ca2330117df26a7d56addb7b281c35c7f9dc384ac4fea3427c1ef2a` |
+| `salah.py` | 4,694 | `6130a73c1aee38ccd5cde3f9c4ae759c86e286413b4696b14ad6dc0cfb7d5842` |
 | `auth.py` | 2,795 | `05fe3462731335db87c36c48902b237854e680302ea6447c6d6d5311b3b29f4d` |
 | `db.py` | 12,706 | `ebccb6b137dafe8a4e3500800b4a50b6134a2de58fdc4accf48a17598ab6f2f4` |
 | `moderation.py` | 7,146 | `b1206c4ad0af6107cb13897507d1ca6871b2cf0b652469a38b2bd56c3058e11c` |
@@ -20,17 +22,20 @@ relay staying outside the product repo).
 | `seed_vast.py` | 52,466 | `d4586994c0a2a66e0a8e8d1613ed372ca70aebbb57dddb71e76dec3718e2f80d` |
 | `api_keys.py` | 3,562 | `a782c8a6b535c13bf7562cdcb108499a4d9c0e16d9a03639ce0b19a26845fe50` |
 | `sakinah.service` | 622 | `aab924d815b5f94a1b6fe752cbb76cf0838a4b0a99152b612eb7ac49a190b400` |
-| `www/index.html` | 162,340 | `8cfec62eebb7ee2fa2bc3628d74fbe485b1b7660916d4f42211d392e127500e0` |
+| `www/index.html` | 176,490 | `a5edeb53a47c1761c83da621da49debe221e5a8ec1a922a0be5a3f0b46c7be71` |
 
 `sakinah.service`, `auth.py`, `moderation.py`, `ai.py`, `seed.py`,
-`seed_vast.py`, and `api_keys.py` are unchanged from v4.0.0. v4.1.0 adds the
-`short_comments` table and its indexes to `db.py`; the `short-comments`
-(public read) and `short-comment` (session, scanned before storage) actions to
-`api.py`; the `salah` reminder object to feed and `/api/v1/feed`; and the
-Terms view, salah card, short-comment panel, fundraiser chip, and all
-production-frontend Pi-text removal to `www/index.html`. The product still
-ships without bots: the LaunchGood spotlight is a separate API client in
-`D:\Sakinah-Bots`, not a product feature.
+`seed_vast.py`, and `api_keys.py` are unchanged from v4.0.0. `db.py` is
+unchanged from v4.1.0, which added the `short_comments` table and its indexes.
+v4.2.0 adds `salah.py` (locked service account, deterministic daily posts,
+legacy feed payload); the `search` and `person` actions plus startup reminder
+generation to `api.py` and `server.py`; and the search bar/results, public
+profile view, Privacy Policy, and removal of the pinned salah card to
+`www/index.html`. A post-deployment fix scoped community feeds in SQL so a
+community page returns its own posts past the global recency cap, and the
+short-comment timestamp now reads `· 1 hour ago` instead of running into the
+display name. The product still ships without bots: the LaunchGood spotlight is
+a separate API client in `D:\Sakinah-Bots`, not a product feature.
 
 The live site (`https://sakinah.clankerresearch.org/`) serves the exact
 `www/index.html` bytes above (Cloudflare `no-transform` prevents injection).

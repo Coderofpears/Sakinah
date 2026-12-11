@@ -34,6 +34,7 @@ import ai
 import api
 import auth
 import db
+import salah
 import seed
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -549,6 +550,11 @@ def main():
     made = seed.seed_all()
     if made:
         print("seeded: " + ", ".join(made), flush=True)
+    con = db.connect()
+    try:
+        salah.ensure(con)
+    finally:
+        con.close()
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     print("Sakinah server listening on 0.0.0.0:%d (www=%s, key=%s, db=%s)" % (
         PORT, WWW, "configured" if ai.OR_KEY else "MISSING", db.DB_PATH), flush=True)

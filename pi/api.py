@@ -20,11 +20,12 @@ from datetime import datetime, timezone
 
 import ai
 import moderation as mod
+import salah
 from db import jlist, new_id, now_iso
 
 PUBLIC_ACTIONS = {"feed", "forum", "thread", "communities", "community",
                   "knowledge", "events", "comments", "apirequest", "shorts",
-                  "short-comments"}
+                  "short-comments", "search", "person"}
 MOD_ROLES = ("moderator", "admin")
 
 _URGENT = re.compile(r"must share|shocking|before.*deleted|urgent", re.I)
@@ -37,34 +38,13 @@ SHORTS_MAX_CHARS = 300
 SHORTS_MAX_COMMENT = 500
 SHORTS_PALETTES = 26
 
-# A calm, location-neutral reminder. Exact prayer times depend on place and
-# season, so the product does not invent them; it offers the daily rhythm and
-# points people to their local mosque or prayer app for the clock.
-SALAH_REMINDERS = (
-    {"key": "fajr", "name": "Fajr", "window": "Dawn",
-     "note": "Begin the day with intention before the feed begins."},
-    {"key": "dhuhr", "name": "Dhuhr", "window": "Midday",
-     "note": "Step away at the middle of the day. The scroll will wait."},
-    {"key": "asr", "name": "Asr", "window": "Afternoon",
-     "note": "A pause in the afternoon resets more than it interrupts."},
-    {"key": "maghrib", "name": "Maghrib", "window": "Sunset",
-     "note": "Put the phone down for a few minutes when the day closes."},
-    {"key": "isha", "name": "Isha", "window": "Night",
-     "note": "End the day gently. Leave the feed unfinished if you need to."},
-)
-
-
 def salah_reminders():
-    """The reminder card the feed and the public API both carry.
+    """The legacy, times-free reminder object kept in API payloads.
 
-    Deliberately times-free: a wrong clock is worse than no clock.
+    The visible reminder is now a normal feed account (`@salah`); this object
+    remains for early API clients that already consume it.
     """
-    return {
-        "title": "Salah reminders",
-        "note": "Times vary by location. Your local mosque or prayer app has "
-                "the exact times for today.",
-        "prayers": [dict(p) for p in SALAH_REMINDERS],
-    }
+    return salah.feed_payload()
 
 
 def _err(message, code=400):
@@ -101,30 +81,38 @@ def _pub(post, profiles, communities, viewer_id, viewer_likes, viewer_bookmarks)
 
 
 # ---------------- feed math (docs/ALGORITHM.md Part B/C) ----------------
-def load_posts(con, limit=300):
+def load_posts(con, limit=300, community_id=None):
     """Recent posts with aggregate counts in one query (no N+1 counts).
 
     The old build ran three COUNT queries per post; this keeps the feed at a
-    constant number of indexed scans even as the database grows.
+    constant number of indexed scans even as the database grows. A community
+    scope is applied in SQL so older community posts are not lost behind the
+    global recency cap.
     """
-    posts = [dict(r) for r in con.execute(
-        "SELECT p.*, "
-        "  COALESCE(l.n, 0) AS like_count, "
-        "  COALESCE(c.n, 0) AS comment_count, "
-        "  COALESCE(c.last_at, '') AS last_comment_at, "
-        "  COALESCE(b.n, 0) AS bookmark_count, "
-        "  COALESCE(r.n, 0) AS report_count "
-        "FROM posts p "
-        "LEFT JOIN (SELECT post_id, COUNT(*) AS n FROM likes GROUP BY post_id) l "
-        "  ON l.post_id = p.id "
-        "LEFT JOIN (SELECT post_id, COUNT(*) AS n, MAX(created_at) AS last_at "
-        "           FROM comments GROUP BY post_id) c ON c.post_id = p.id "
-        "LEFT JOIN (SELECT post_id, COUNT(*) AS n FROM bookmarks GROUP BY post_id) b "
-        "  ON b.post_id = p.id "
-        "LEFT JOIN (SELECT post_id, COUNT(*) AS n FROM moderation_cases "
-        "           WHERE reporter_id IS NOT NULL GROUP BY post_id) r "
-        "  ON r.post_id = p.id "
-        "ORDER BY p.created_at DESC LIMIT ?", (limit,)).fetchall()]
+    sql = ("SELECT p.*, "
+           "  COALESCE(l.n, 0) AS like_count, "
+           "  COALESCE(c.n, 0) AS comment_count, "
+           "  COALESCE(c.last_at, '') AS last_comment_at, "
+           "  COALESCE(b.n, 0) AS bookmark_count, "
+           "  COALESCE(r.n, 0) AS report_count "
+           "FROM posts p "
+           "LEFT JOIN (SELECT post_id, COUNT(*) AS n FROM likes GROUP BY post_id) l "
+           "  ON l.post_id = p.id "
+           "LEFT JOIN (SELECT post_id, COUNT(*) AS n, MAX(created_at) AS last_at "
+           "           FROM comments GROUP BY post_id) c ON c.post_id = p.id "
+           "LEFT JOIN (SELECT post_id, COUNT(*) AS n FROM bookmarks GROUP BY post_id) b "
+           "  ON b.post_id = p.id "
+           "LEFT JOIN (SELECT post_id, COUNT(*) AS n FROM moderation_cases "
+           "           WHERE reporter_id IS NOT NULL GROUP BY post_id) r "
+           "  ON r.post_id = p.id ")
+    if community_id:
+        sql += "WHERE p.community_id = ? "
+        sql += "ORDER BY p.created_at DESC LIMIT ?"
+        args = (community_id, limit)
+    else:
+        sql += "ORDER BY p.created_at DESC LIMIT ?"
+        args = (limit,)
+    posts = [dict(r) for r in con.execute(sql, args).fetchall()]
     profiles = {r["id"]: dict(r) for r in con.execute(
         "SELECT * FROM profiles").fetchall()}
     communities = {r["id"]: dict(r) for r in con.execute(
@@ -302,8 +290,10 @@ def _diversify(scored, limit=60):
     return out
 
 
-def feed_for(con, mode, viewer_id):
-    posts, profiles, communities = load_posts(con)
+def feed_for(con, mode, viewer_id, community_id=None):
+    # Scope before the global feed cap: a community page must show that
+    # community's posts even when they are older than the latest 60.
+    posts, profiles, communities = load_posts(con, community_id=community_id)
     interests = {pid: profiles[pid] for pid in profiles}
     g = graph_of(con, viewer_id)
     if viewer_id:
@@ -399,6 +389,7 @@ def _full_profile(r):
 
 def act_feed(con, body, user_id):
     mode = str(body.get("mode") or "foryou")
+    salah.ensure(con)
     all_posts = feed_for(con, mode, user_id)
     offset = max(0, safe_int(body.get("offset") or 0))
     limit = min(30, max(1, safe_int(body.get("limit") or 8, 8)))
@@ -591,8 +582,7 @@ def act_community(con, body, user_id):
     if not c:
         return _err("community not found", 404)
     # feed_for applies audience + moderation rules; never return raw rows here.
-    posts = [p for p in feed_for(con, "latest", user_id)
-             if p.get("community") and p["community"]["id"] == cid]
+    posts = feed_for(con, "latest", user_id, community_id=cid)
     return 200, {"community": dict(c), "posts": posts}
 
 
@@ -999,6 +989,143 @@ def act_events(con, body, user_id):
     return 200, {"events": out}
 
 
+# ---------------- search and public profiles ----------------
+def _like_pattern(query):
+    """A safe substring pattern for SQL LIKE (wildcards are literal)."""
+    q = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return "%" + q + "%"
+
+
+def _search_posts(con, query, viewer_id, limit=12):
+    like = _like_pattern(query)
+    rows = [dict(r) for r in con.execute(
+        "SELECT p.*, "
+        "  (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS like_count, "
+        "  (SELECT COUNT(*) FROM comments cm WHERE cm.post_id = p.id) "
+        "    AS comment_count, "
+        "  (SELECT COUNT(*) FROM bookmarks b WHERE b.post_id = p.id) "
+        "    AS bookmark_count "
+        "FROM posts p LEFT JOIN communities c ON c.id = p.community_id "
+        "WHERE p.audience = 'public' AND p.moderation_state = 'active' "
+        "  AND (p.community_id IS NULL OR c.visibility = 'public') "
+        "  AND p.text LIKE ? ESCAPE '\\' "
+        "ORDER BY p.created_at DESC LIMIT ?", (like, limit)).fetchall()]
+    profiles = {r["id"]: dict(r) for r in con.execute(
+        "SELECT * FROM profiles").fetchall()}
+    communities = {r["id"]: dict(r) for r in con.execute(
+        "SELECT * FROM communities").fetchall()}
+    likes, bookmarks = _viewer_sets(con, viewer_id)
+    return [_pub(p, profiles, communities, viewer_id, likes, bookmarks)
+            for p in rows]
+
+
+def _public_posts_by_author(con, author_id, viewer_id, limit=30):
+    rows = [dict(r) for r in con.execute(
+        "SELECT p.*, "
+        "  (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS like_count, "
+        "  (SELECT COUNT(*) FROM comments cm WHERE cm.post_id = p.id) "
+        "    AS comment_count, "
+        "  (SELECT COUNT(*) FROM bookmarks b WHERE b.post_id = p.id) "
+        "    AS bookmark_count "
+        "FROM posts p LEFT JOIN communities c ON c.id = p.community_id "
+        "WHERE p.author_id = ? AND p.audience = 'public' "
+        "  AND p.moderation_state = 'active' "
+        "  AND (p.community_id IS NULL OR c.visibility = 'public') "
+        "ORDER BY p.created_at DESC LIMIT ?", (author_id, limit)).fetchall()]
+    profiles = {r["id"]: dict(r) for r in con.execute(
+        "SELECT * FROM profiles").fetchall()}
+    communities = {r["id"]: dict(r) for r in con.execute(
+        "SELECT * FROM communities").fetchall()}
+    likes, bookmarks = _viewer_sets(con, viewer_id)
+    return [_pub(p, profiles, communities, viewer_id, likes, bookmarks)
+            for p in rows]
+
+
+def act_search(con, body, user_id):
+    """Public search across posts, members, and communities.
+
+    Only active public posts in public communities are eligible. The query
+    length is bounded so a stray giant payload cannot turn into a table scan,
+    and LIKE wildcards are escaped so `%` searches for a literal percent.
+    """
+    raw = " ".join(str(body.get("q") or "").split())[:80]
+    query = raw[1:] if raw.startswith("@") else raw
+    if len(query) < 2:
+        return 200, {"query": raw, "people": [], "communities": [],
+                     "posts": []}
+    salah.ensure(con)
+    like = _like_pattern(query)
+
+    people = []
+    for r in con.execute(
+            "SELECT p.*, (SELECT COUNT(*) FROM posts x "
+            "  LEFT JOIN communities c ON c.id = x.community_id "
+            "  WHERE x.author_id = p.id AND x.moderation_state = 'active' "
+            "  AND x.audience = 'public' "
+            "  AND (x.community_id IS NULL OR c.visibility = 'public')) "
+            "  AS public_posts "
+            "FROM profiles p "
+            "WHERE p.username LIKE ? ESCAPE '\\' "
+            "   OR p.display_name LIKE ? ESCAPE '\\' "
+            "   OR p.bio LIKE ? ESCAPE '\\' "
+            "ORDER BY p.display_name LIMIT 8",
+            (like, like, like)).fetchall():
+        d = _full_profile(dict(r))
+        d["public_posts"] = r["public_posts"]
+        people.append(d)
+
+    communities = []
+    for r in con.execute(
+            "SELECT c.*, "
+            "  (SELECT COUNT(*) FROM community_members m "
+            "    WHERE m.community_id = c.id) AS members, "
+            "  (SELECT COUNT(*) FROM posts x WHERE x.community_id = c.id) "
+            "    AS posts "
+            "FROM communities c "
+            "WHERE c.visibility = 'public' "
+            "  AND (c.name LIKE ? ESCAPE '\\' "
+            "       OR c.description LIKE ? ESCAPE '\\') "
+            "ORDER BY c.name LIMIT 8", (like, like)).fetchall():
+        is_member = bool(user_id) and bool(con.execute(
+            "SELECT 1 FROM community_members WHERE community_id = ? "
+            "AND user_id = ?", (r["id"], user_id)).fetchone())
+        communities.append({
+            "id": r["id"], "name": r["name"], "icon": r["icon"],
+            "description": r["description"], "members": r["members"],
+            "posts": r["posts"], "is_member": is_member,
+        })
+
+    posts = _search_posts(con, query, user_id)
+    return 200, {"query": raw, "people": people,
+                 "communities": communities, "posts": posts}
+
+
+def act_person(con, body, user_id):
+    """One public profile plus its active public posts."""
+    username = str(body.get("username") or "").strip().lstrip("@")[:40]
+    if not username:
+        return _err("username required")
+    row = con.execute(
+        "SELECT * FROM profiles WHERE username = ? COLLATE NOCASE",
+        (username,)).fetchone()
+    if not row:
+        return _err("Profile not found", 404)
+    salah.ensure(con)
+    profile = _full_profile(dict(row))
+    profile["public_posts"] = con.execute(
+        "SELECT COUNT(*) FROM posts p "
+        "LEFT JOIN communities c ON c.id = p.community_id "
+        "WHERE p.author_id = ? AND p.moderation_state = 'active' "
+        "AND p.audience = 'public' "
+        "AND (p.community_id IS NULL OR c.visibility = 'public')",
+        (row["id"],)).fetchone()[0]
+    following = bool(user_id) and bool(con.execute(
+        "SELECT 1 FROM follows WHERE follower_id = ? AND followee_id = ?",
+        (user_id, row["id"])).fetchone())
+    return 200, {"profile": profile, "following": following,
+                 "posts": _public_posts_by_author(con, row["id"], user_id)}
+
+
 # ---------------- moderator actions (moderation v2) ----------------
 def handle_mod(action, body, user_id, role, display_name, con):
     fn = MOD_ACTIONS.get(action)
@@ -1385,7 +1512,7 @@ ACTIONS = {
     "conversations": act_conversations, "messages": act_messages,
     "start-conversation": act_start_conversation,
     "send-message": act_send_message, "read-messages": act_read_messages,
-    "events": act_events,
+    "events": act_events, "search": act_search, "person": act_person,
     "shorts": act_shorts, "short-post": act_short_post,
     "short-like": act_short_like, "short-view": act_short_view,
     "short-comments": act_short_comments, "short-comment": act_short_comment,
@@ -1469,6 +1596,7 @@ def _v1_post(p, profiles, communities):
 
 def v1_feed(con, limit=20, offset=0):
     """Active, public, recommendation-enabled posts. No private fields."""
+    salah.ensure(con)
     posts, profiles, communities = _v1_public_posts(con)
     feed = [p for p in posts if p["recommend"]]
     data = [_v1_post(p, profiles, communities)
