@@ -160,12 +160,15 @@ def _video_id(row):
 # Per-platform normalizers -> unified dict
 # --------------------------------------------------------------------------
 def norm_youtube(row):
+    lang = str(row.get("original_language") or "").lower()
+    if lang and not lang.startswith("en"):
+        return None
     vid = _video_id(row)
     if not vid:
         return None
     title = _text(_first(row, ["title", "video_title", "name"]), 300)
     snippet = _text(_first(row, ["transcript", "transcription", "subtitles",
-                                 "captions", "description"]), 2000)
+                                 "captions", "text", "description"]), 2000)
     return {
         "id": _uid("youtube", vid),
         "origin_platform": "youtube",
@@ -251,6 +254,13 @@ SOURCES = [
 def _open_stream(repo, config):
     """Open a streaming dataset, resolving a split defensively."""
     from datasets import load_dataset
+    if repo == "PleIAs/YouTube-Commons":
+        # The dataset card points at a stale data/train-* path (no supported
+        # data files); the parquet shards live at the repo root.
+        return load_dataset(
+            "parquet",
+            data_files="hf://datasets/PleIAs/YouTube-Commons/cctube_*.parquet",
+            split="train", streaming=True)
     try:
         return load_dataset(repo, config, split="train", streaming=True)
     except Exception:
