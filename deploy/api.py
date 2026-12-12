@@ -1384,15 +1384,18 @@ def act_queue(con, body, user_id, role, display_name):
         post = con.execute("SELECT * FROM posts WHERE id = ?",
                            (c["post_id"],)).fetchone()
         if post:
-            author = con.execute("SELECT display_name, username FROM profiles "
-                                 "WHERE id = ?", (post["author_id"],)).fetchone()
+            author = con.execute(
+                "SELECT p.display_name, p.username, u.email FROM profiles p "
+                "JOIN users u ON u.id = p.id WHERE p.id = ?",
+                (post["author_id"],)).fetchone()
             c["posts"] = {
                 "id": post["id"], "text": post["text"],
                 "author_id": post["author_id"],
                 "moderation_state": post["moderation_state"],
                 "created_at": post["created_at"],
                 "profiles": {"display_name": author["display_name"],
-                             "username": author["username"]} if author else None,
+                             "username": author["username"],
+                             "email": author["email"]} if author else None,
             }
         else:
             c["posts"] = None
@@ -1447,10 +1450,13 @@ def act_appeals(con, body, user_id, role, display_name):
                                (case["post_id"],)).fetchone()
             author = None
             if post:
-                prow = con.execute("SELECT p.display_name FROM profiles p "
-                                   "JOIN posts po ON po.author_id = p.id "
-                                   "WHERE po.id = ?", (case["post_id"],)).fetchone()
-                author = {"display_name": prow["display_name"]} if prow else None
+                prow = con.execute(
+                    "SELECT p.display_name, u.email FROM profiles p "
+                    "JOIN users u ON u.id = p.id "
+                    "JOIN posts po ON po.author_id = p.id "
+                    "WHERE po.id = ?", (case["post_id"],)).fetchone()
+                author = ({"display_name": prow["display_name"],
+                           "email": prow["email"]} if prow else None)
             case = dict(case)
             case["posts"] = {"text": post["text"] if post else "",
                              "profiles": author}
@@ -1758,9 +1764,34 @@ ACTIONS = {
     "delete-account": act_delete_account,
 }
 
+def act_mod_apirequests(con, body, user_id, role, display_name):
+    """List waitlist requests for moderators (inbox for API inquiries)."""
+    rows = [dict(r) for r in con.execute(
+        "SELECT id, email, use_case, plan, status, created_at FROM api_requests "
+        "ORDER BY created_at DESC LIMIT 100").fetchall()]
+    return 200, {"requests": rows}
+
+
+def act_mod_apirequest_reply(con, body, user_id, role, display_name):
+    """Mark a waitlist request replied (the reply itself goes by email)."""
+    rid = body.get("id")
+    row = con.execute("SELECT id, email FROM api_requests WHERE id = ?",
+                      (rid,)).fetchone()
+    if not row:
+        return _err("request not found", 404)
+    con.execute("UPDATE api_requests SET status = 'replied' WHERE id = ?",
+                (rid,))
+    mod.record_audit(con, rid, role + ":" + (display_name or "mod"),
+                     "api_request_replied", row["email"])
+    con.commit()
+    return _ok(email=row["email"])
+
+
 MOD_ACTIONS = {
     "queue": act_queue, "decide": act_decide, "appeals": act_appeals,
     "appeal-decide": act_appeal_decide, "audit": act_audit,
+    "apirequests": act_mod_apirequests,
+    "apirequest-reply": act_mod_apirequest_reply,
 }
 
 

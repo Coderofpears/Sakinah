@@ -1931,7 +1931,7 @@ async function renderModeration() {
   const box = $("#main");
   if (!box) return;
   box.innerHTML = '<div class="view"><div class="view-head"><div><h1>Moderation</h1><div class="sub">Every decision is written down and appealable.</div></div></div>' +
-    '<div class="feed-tabs" role="tablist"><button class="on" data-modtab="queue">Queue</button><button data-modtab="appeals">Appeals</button></div><div id="mod-body">' + skeletonHtml(2) + "</div></div>";
+    '<div class="feed-tabs" role="tablist"><button class="on" data-modtab="queue">Queue</button><button data-modtab="appeals">Appeals</button><button data-modtab="apirequests">API requests</button></div><div id="mod-body">' + skeletonHtml(2) + "</div></div>";
   document.querySelectorAll("[data-modtab]").forEach(b => b.onclick = () => {
     document.querySelectorAll("[data-modtab]").forEach(x => x.classList.toggle("on", x === b));
     guard(() => modTab(b.dataset.modtab));
@@ -1943,12 +1943,19 @@ async function modTab(tab) {
   if (!body) return;
   body.innerHTML = '<div class="feed-loader"><span class="spinner"></span> Loading…</div>';
   try {
-    if (tab === "appeals") {
+    if (tab === "apirequests") {
+      const j = await modApi("apirequests");
+      const rs = j.requests || [];
+      body.innerHTML = rs.length ? rs.map(r => '<article class="card case"><div class="case-head"><span class="chip ' + (r.status === "replied" ? "rec" : "warn") + '">' + esc(r.status) + '</span><span class="spacer"></span><span class="tiny muted">' + esc(relTime(r.created_at)) + "</span></div>" +
+        '<div class="text">' + esc(r.use_case || "(no use case given)") + "</div>" +
+        '<div class="tiny muted"><a href="mailto:' + esc(r.email) + '?subject=Your%20Sakinah%20API%20request">' + esc(r.email) + "</a> · plan: " + esc(r.plan || "free") + "</div>" +
+        (r.status !== "replied" ? '<div class="case-actions"><a class="btn sm primary" href="mailto:' + esc(r.email) + '?subject=Your%20Sakinah%20API%20request">Reply by email</a><button class="btn sm" data-apireq-reply="' + r.id + '">Mark replied</button></div>' : "") + "</article>").join("") : '<div class="card empty-state">No API requests yet.</div>';
+    } else if (tab === "appeals") {
       const j = await modApi("appeals");
       const aps = j.appeals || [];
       body.innerHTML = aps.length ? aps.map(a => '<article class="card case"><div class="case-head"><span class="chip ' + (a.status === "pending" ? "warn" : a.status === "upheld" ? "rec" : "bad") + '">' + esc(a.status) + '</span><span class="spacer"></span><span class="tiny muted">' + esc(relTime(a.created_at)) + "</span></div>" +
         '<div class="text">' + esc(a.text) + "</div>" +
-        '<div class="tiny muted">Post: ' + esc(a.moderation_cases?.posts?.text || "") + " · by " + esc(a.moderation_cases?.posts?.profiles?.display_name || "member") + "</div>" +
+        '<div class="tiny muted">Post: ' + esc(a.moderation_cases?.posts?.text || "") + " · by " + esc(a.moderation_cases?.posts?.profiles?.display_name || "member") + (a.moderation_cases?.posts?.profiles?.email ? ' · <a href="mailto:' + esc(a.moderation_cases.posts.profiles.email) + '">' + esc(a.moderation_cases.posts.profiles.email) + "</a>" : "") + "</div>" +
         (a.status === "pending" ? '<div class="case-actions"><button class="btn sm primary" data-appeal-decide="' + a.id + '" data-outcome="upheld">Uphold appeal</button><button class="btn sm" data-appeal-decide="' + a.id + '" data-outcome="declined">Decline</button></div>' : "") + "</article>").join("") : '<div class="card empty-state">No appeals waiting.</div>';
     } else {
       const j = await modApi("queue");
@@ -1957,7 +1964,7 @@ async function modTab(tab) {
         const sig = Array.isArray(c.signals) ? c.signals.map(s => s.label || s).join(", ") : "";
         return '<article class="card case" data-case="' + c.id + '"><div class="case-head"><span class="chip warn">' + esc(c.status) + '</span><span class="chip">' + esc(c.decision) + "</span>" + (typeof c.net === "number" ? '<span class="chip">N=' + c.net + "</span>" : "") + (typeof c.confidence === "number" ? '<span class="chip">conf ' + c.confidence + "</span>" : "") + '<span class="spacer"></span><span class="tiny muted">' + esc(relTime(c.created_at)) + "</span></div>" +
           '<div class="text">' + esc(c.posts?.text || "") + "</div>" +
-          '<div class="tiny muted">By ' + esc(c.posts?.profiles?.display_name || "unknown") + (sig ? " · signals: " + esc(sig) : "") + "</div>" +
+          '<div class="tiny muted">By ' + esc(c.posts?.profiles?.display_name || "unknown") + (c.posts?.profiles?.email ? ' · <a href="mailto:' + esc(c.posts.profiles.email) + '">' + esc(c.posts.profiles.email) + "</a>" : "") + (sig ? " · signals: " + esc(sig) : "") + "</div>" +
           (c.status === "queued" || c.status === "appealed" ? '<div class="case-actions"><button class="btn sm primary" data-case-decide="' + c.id + '" data-outcome="educate">Educate & keep</button><button class="btn sm" data-case-decide="' + c.id + '" data-outcome="uphold">Uphold action</button><button class="btn sm" data-case-decide="' + c.id + '" data-outcome="dismiss">Dismiss</button></div>' : "") + "</article>";
       }).join("") : '<div class="card empty-state">Queue is clear.</div>';
     }
@@ -2451,6 +2458,8 @@ document.addEventListener("click", e => {
   if (cd) { guard(() => decideCase(cd.dataset.caseDecide, cd.dataset.outcome)); return; }
   const ad = t.closest("[data-appeal-decide]");
   if (ad) { guard(() => decideAppeal(ad.dataset.appealDecide, ad.dataset.outcome)); return; }
+  const rq = t.closest("[data-apireq-reply]");
+  if (rq) { guard(async () => { await modApi("apirequest-reply", { id: rq.dataset.apireqReply }); toast("Marked as replied."); modTab("apirequests"); }); return; }
 });
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") {
