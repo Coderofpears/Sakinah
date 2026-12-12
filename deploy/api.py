@@ -398,6 +398,46 @@ def _full_profile(r):
     }
 
 
+def _feed_short_items(con, user_id, pass_no, offset):
+    """Up to 2 active, public shorts for interleaving into a feed page.
+
+    Newest-first pool with a deterministic rotation keyed by the caller's
+    body ``pass`` and page ``offset``: start = (pass * 2 + offset) % pool,
+    wrapping around the pool. Never raises for an empty/absent pool — the
+    feed simply carries no shorts then.
+    """
+    try:
+        rows = [dict(r) for r in con.execute(
+            "SELECT s.*, "
+            "  COALESCE(l.n, 0) AS like_count, "
+            "  COALESCE(c.n, 0) AS comment_count "
+            "FROM shorts s "
+            "LEFT JOIN (SELECT short_id, COUNT(*) AS n FROM short_likes "
+            "           GROUP BY short_id) l ON l.short_id = s.id "
+            "LEFT JOIN (SELECT short_id, COUNT(*) AS n FROM short_comments "
+            "           WHERE moderation_state = 'active' "
+            "           GROUP BY short_id) c ON c.short_id = s.id "
+            "WHERE s.moderation_state = 'active' AND s.audience = 'public' "
+            "ORDER BY s.created_at DESC, s.id DESC").fetchall()]
+    except Exception:
+        return []
+    if not rows:
+        return []
+    profiles = {r["id"]: dict(r) for r in con.execute(
+        "SELECT * FROM profiles").fetchall()}
+    viewer_likes = set()
+    if user_id:
+        viewer_likes = {r["short_id"] for r in con.execute(
+            "SELECT short_id FROM short_likes WHERE user_id = ?",
+            (user_id,)).fetchall()}
+    start = (pass_no * 2 + offset) % len(rows)
+    picked = [rows[(start + i) % len(rows)]
+              for i in range(min(2, len(rows)))]
+    return [{"id": s["id"], "type": "short",
+             "short": _short_pub(s, profiles, user_id, viewer_likes)}
+            for s in picked]
+
+
 def act_feed(con, body, user_id):
     mode = str(body.get("mode") or "foryou")
     salah.ensure(con)
@@ -405,8 +445,18 @@ def act_feed(con, body, user_id):
     offset = max(0, safe_int(body.get("offset") or 0))
     limit = min(30, max(1, safe_int(body.get("limit") or 8, 8)))
     page = all_posts[offset:offset + limit]
+    # Interleave up to 2 shorts into the sliced post page. They are extra
+    # to the page accounting below: total/next_offset/has_more count posts
+    # only, so pagination never drifts because of a short.
+    posts = list(page)
+    if posts:
+        shorts = _feed_short_items(
+            con, user_id, max(0, safe_int(body.get("pass") or 0)), offset)
+        at = min(2, len(posts))
+        for i, item in enumerate(shorts):
+            posts.insert(at + i, item)
     return 200, {
-        "posts": page, "total": len(all_posts), "offset": offset,
+        "posts": posts, "total": len(all_posts), "offset": offset,
         "next_offset": offset + len(page),
         "has_more": offset + len(page) < len(all_posts),
         "salah": salah_reminders(),

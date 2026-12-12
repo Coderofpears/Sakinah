@@ -15,6 +15,7 @@ import json
 import sys
 from datetime import datetime, timedelta, timezone
 
+import auth
 import db
 import moderation as mod
 
@@ -33,17 +34,20 @@ def ensure_account(con, spec):
         return row["id"]
     uid = _hid("gen-", spec["username"])
     created = db.now_iso()
+    pw = auth.hash_password(spec["password"]) if spec.get("password") else LOCKED
+    email = spec.get("email") or (spec["username"] + "@sakinah.invalid")
+    role = spec.get("role") or "member"
     con.execute(
         "INSERT OR IGNORE INTO users (id, email, password_hash, created_at) "
         "VALUES (?,?,?,?)",
-        (uid, spec["username"] + "@sakinah.invalid", LOCKED, created))
+        (uid, email, pw, created))
     con.execute(
         "INSERT OR IGNORE INTO profiles (id, username, display_name, bio, "
         "interests, avatar_color, default_audience, role, is_bot, created_at) "
         "VALUES (?,?,?,?,?,?,?,?,0,?)",
         (uid, spec["username"], spec["display_name"], spec["bio"][:280],
          json.dumps(spec.get("interests") or [], ensure_ascii=False),
-         spec.get("avatar_color") or "#14532d", "public", "member", created))
+         spec.get("avatar_color") or "#14532d", "public", role, created))
     con.commit()
     return uid
 

@@ -348,12 +348,6 @@ button.rail-profile:hover{background:var(--soft-2)}
 .auth-err{color:var(--red);font-size:12.5px;min-height:18px;margin-top:8px;line-height:1.4}
 .demo-note{font-size:11.5px;color:var(--muted);line-height:1.6;margin-top:14px;padding-top:12px;border-top:1px solid var(--line-2)}
 .demo-note b{color:var(--ink);font-weight:650}
-.judge-card{margin-top:16px;border:1px solid var(--line);border-radius:14px;padding:13px 14px;background:#fbfdfb}
-.judge-card h3{font-size:13px;margin:0 0 3px;color:var(--ink)}
-.judge-card p{font-size:12px;color:var(--muted);line-height:1.5;margin:0 0 8px}
-.judge-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line-2);font-size:12.5px;flex-wrap:wrap}
-.judge-row .who{flex:1;min-width:140px}
-.judge-row code{font-size:11px;background:var(--bg);padding:2px 6px;border-radius:5px}
 .btn.danger{background:var(--red);color:#fff;border-color:var(--red)}
 .danger-zone{border-color:#ecc9c9}
 .set-note{font-size:12.5px;color:var(--muted);line-height:1.6;margin-top:6px}
@@ -568,14 +562,6 @@ button.rail-profile:hover{background:var(--soft-2)}
         <button class="btn ghost" id="auth-toggle" style="flex:1">Create account</button>
       </div>
       <div class="auth-legal">By continuing, you agree to the <button type="button" class="link" data-go="terms">Terms of Service</button> and the <button type="button" class="link" data-go="privacy">Privacy Policy</button>.</div>
-      <div class="judge-card" id="judge-card">
-        <h3>Hackathon judge demo accounts</h3>
-        <p>Four ready-made members with posts and shorts. Choose one to log straight in — no sign-up needed.</p>
-        <div class="judge-row"><span class="who"><b>Demo Human 1</b> · @amina</span><code>amina@sakinah.demo</code><code>sakinah-judge-1</code><button type="button" class="btn sm primary" data-judge="1">Log in</button></div>
-        <div class="judge-row"><span class="who"><b>Demo Human 2</b> · @zainab</span><code>zainab@sakinah.demo</code><code>sakinah-judge-2</code><button type="button" class="btn sm primary" data-judge="2">Log in</button></div>
-        <div class="judge-row"><span class="who"><b>Demo Human 3</b> · @aisha</span><code>aisha@sakinah.demo</code><code>sakinah-judge-3</code><button type="button" class="btn sm primary" data-judge="3">Log in</button></div>
-        <div class="judge-row"><span class="who"><b>Demo Human 4</b> · @fatima</span><code>fatima@sakinah.demo</code><code>sakinah-judge-4</code><button type="button" class="btn sm primary" data-judge="4">Log in</button></div>
-      </div>
     </div>
   </div>
 </div>
@@ -586,7 +572,7 @@ button.rail-profile:hover{background:var(--soft-2)}
 <script>
 "use strict";
 // ================= config, state, helpers =================
-const VERSION = "Sakinah v4.5.0";
+const VERSION = "Sakinah v4.5.1";
 const AI = { on: false, reachable: false, status: null };
 const ATT_KEY = "sakinah_feed_seconds";
 const ATT = { seconds: Math.max(0, Number(sessionStorage.getItem(ATT_KEY) || 0) || 0) };
@@ -815,18 +801,32 @@ const AMALS = [
 function currentAmal() {
   return AMALS[Math.floor(ATT.seconds / 45) % AMALS.length];
 }
+// Approximate local prayer windows (minutes from midnight, browser local time):
+// Fajr 04:35-05:35, Dhuhr 11:40-12:40, Asr 14:40-15:40,
+// Maghrib/iftar 17:45-19:15, Isha 19:40-20:40.
+const PRAYER_WINDOWS = [[275, 335], [700, 760], [880, 940], [1065, 1155], [1180, 1240]];
+function inPrayerWindow(now) {
+  const d = now || new Date();
+  const mins = d.getHours() * 60 + d.getMinutes();
+  return PRAYER_WINDOWS.some(w => mins >= w[0] && mins < w[1]);
+}
 function loadingText() {
+  if (inPrayerWindow()) {
+    return "Loading… maybe get off and pray — the feed can wait for salah. A lazy attempt to prevent doomscrolling.";
+  }
   return "Loading… maybe get off and " + currentAmal() + ". A lazy attempt to prevent doomscrolling.";
 }
 function attentionLagMs() {
   // The longer you stay, the slower the feed gets — worse every minute.
-  if (ATT.seconds < 45) return 0;
+  // During a prayer window the feed slows further too, salah first.
+  const prayer = inPrayerWindow() ? 4000 : 0;
+  if (ATT.seconds < 45) return prayer;
   const mins = ATT.seconds / 60;
   const ramp = Math.min(15000, Math.round(Math.pow(mins, 1.6) * 220));
   const overHour = ATT.seconds >= 3600
     ? Math.min(6000, 1200 + Math.floor((ATT.seconds - 3600) / 60) * 300)
     : 0;
-  return Math.max(ramp, overHour);
+  return Math.max(ramp, overHour, prayer);
 }
 function attentionCardHtml() {
   if (!attentionActive()) return "";
@@ -1121,7 +1121,7 @@ async function loadFeedPage(gen, first = false) {
   if (sentinel) sentinel.innerHTML = '<div class="feed-loader ' + (lag ? "slow" : "") + '"><span class="spinner"></span> ' + (lag ? loadingText() : "Loading more…") + "</div>";
   try {
     if (lag) await sleep(lag);
-    const j = await api("feed", { mode: S.feedMode, offset: S.feed.offset, limit: 6 });
+    const j = await api("feed", { mode: S.feedMode, offset: S.feed.offset, limit: 6, pass: S.feed.pass });
     if (gen !== S.feed.gen) return;
     document.querySelectorAll("#feed-list .skeleton").forEach(el => el.remove());
     const posts = j.posts || [];
@@ -1192,6 +1192,16 @@ function attachFeedObserver(gen) {
   S.feed.observer.observe(el);
 }
 function postHtml(p) {
+  if (p.type === "short" && p.short) {
+    const sa = p.short.author || { display_name: "?", username: "?", avatar_color: "#14532d" };
+    return '<article class="card post" data-short-feed="' + esc(p.short.id || p.id || "") + '">' +
+      '<div class="post-head"><div class="avatar" style="background:' + esc(sa.avatar_color || "#14532d") + '">' + esc(initials(sa.display_name)) + '</div>' +
+      '<div class="post-meta"><div class="post-name"><button class="author-link" data-person="' + esc(sa.username || "") + '"><b>' + esc(sa.display_name || "Member") + "</b></button>" + (sa.is_bot ? '<span class="chip bot">bot</span>' : "") + '<span class="uname">@' + esc(sa.username || "") + '</span></div>' +
+      '<div class="post-sub"><span title="' + esc(fmtTime(p.short.created_at)) + '">' + esc(relTime(p.short.created_at)) + "</span><span>·</span>" +
+      '<span class="chip rec">Short</span></div></div></div>' +
+      '<div class="post-text">' + linkify(p.short.text) + "</div>" +
+      '<div style="margin-top:10px"><button class="btn primary sm" data-go="shorts">Watch in Shorts</button></div></article>';
+  }
   const a = p.author || { display_name: "?", username: "?", avatar_color: "#14532d" };
   const mine = S.user && a.id === S.user.id;
   const liked = !!p.liked_by_me, saved = !!p.bookmarked_by_me;
@@ -2131,7 +2141,7 @@ async function renderSettings() {
     '<div class="principle">' + ic("shield") + "<span>Custom audiences exist in the data model and API; this build exposes public, connections, and only me.</span></div></section>" +
     '<section class="card"><div class="rail-title">' + ic("moon") + "Attention guard</div>" +
     '<div class="set-row"><span class="lbl">Feed time</span><span id="att-status">' + attentionStatusText() + "</span></div>" +
-    '<div class="tiny muted" style="line-height:1.55">The guard tracks only time spent in the feed, pauses in background tabs, and resets per browser session. The longer you stay, the slower each next page loads — deliberately, and worse every minute. This is a lazy attempt to prevent doomscrolling.</div></section>' +
+    '<div class="tiny muted" style="line-height:1.55">The guard tracks only time spent in the feed, pauses in background tabs, and resets per browser session. The longer you stay, the slower each next page loads — deliberately, and worse every minute, and prayer windows slow the feed too. This is a lazy attempt to prevent doomscrolling.</div></section>' +
     '<section class="card"><div class="rail-title">' + ic("shield") + "Moderation" + '</div><div class="tiny muted" style="line-height:1.6">Post decisions are graded by harm and benefit (N = H − 0.5·B). Held posts pause distribution; restricted posts stay out of recommendations; removed posts can be appealed from Your space. ' + (staff ? "As staff you also see the Moderation queue." : "Moderators are humans and their names are kept in the audit log.") + "</div>" +
     (staff ? '<div class="row" style="margin-top:9px"><button class="btn sm" data-go="moderation">Open moderation</button></div>' : "") + "</section>" +
     '<section class="card"><div class="rail-title">' + ic("shield") + "Terms, privacy & contact</div>" +
@@ -2459,23 +2469,6 @@ function wireAuth() {
   $("#auth").addEventListener("click", e => { if (e.target === $("#auth")) closeAuth(); });
   $("#auth-toggle").onclick = () => { authMode = authMode === "signup" ? "login" : "signup"; setAuthMode(); };
   $("#auth-submit").onclick = () => guard(submitAuth);
-  const JUDGE_ACCOUNTS = {
-    "1": ["amina@sakinah.demo", "sakinah-judge-1"],
-    "2": ["zainab@sakinah.demo", "sakinah-judge-2"],
-    "3": ["aisha@sakinah.demo", "sakinah-judge-3"],
-    "4": ["fatima@sakinah.demo", "sakinah-judge-4"],
-  };
-  document.querySelectorAll("[data-judge]").forEach(btn => {
-    btn.onclick = () => {
-      const a = JUDGE_ACCOUNTS[btn.getAttribute("data-judge")];
-      if (!a) return;
-      authMode = "login";
-      setAuthMode();
-      $("#a-email").value = a[0];
-      $("#a-pass").value = a[1];
-      guard(submitAuth);
-    };
-  });
   ["#a-pass", "#a-user", "#a-name", "#a-int"].forEach(sel => {
     const el = $(sel);
     if (el) el.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); guard(submitAuth); } });

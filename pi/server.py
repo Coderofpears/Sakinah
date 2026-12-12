@@ -73,6 +73,8 @@ _mime = {
     ".json": "application/json",
     ".txt": "text/plain; charset=utf-8",
     ".woff2": "font/woff2",
+    ".mp4": "video/mp4",
+    ".webm": "video/webm",
 }
 
 _lock = threading.Lock()
@@ -217,6 +219,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._v1(path)
         if path.startswith("/api/"):
             return self._send(405, {"error": "use POST"}, extra=self._cors())
+        if path.startswith("/media/"):
+            return self._media(path[len("/media/"):])
         return self._static(path)
 
     def do_OPTIONS(self):
@@ -225,6 +229,29 @@ class Handler(BaseHTTPRequestHandler):
     def do_HEAD(self):
         # Same semantics as GET, headers only (the body is suppressed in _send).
         self.do_GET()
+
+    def _media(self, name):
+        """Serve generated clips from the SD-card media dir (fallback www/media)."""
+        import posixpath
+        safe = posixpath.basename(name)
+        if not safe or safe != name:
+            return self._send(404, {"error": "not found"}, ctype="text/plain")
+        ext = os.path.splitext(safe)[1].lower()
+        if ext not in (".mp4", ".webm"):
+            return self._send(404, {"error": "not found"}, ctype="text/plain")
+        for base in (os.environ.get("SAKINAH_MEDIA_DIR", "/mnt/sdcard/media"),
+                     os.path.join(WWW, "media")):
+            full = os.path.join(base, safe)
+            if os.path.isfile(full):
+                try:
+                    with open(full, "rb") as f:
+                        data = f.read()
+                except OSError:
+                    return self._send(500, {"error": "read failed"})
+                return self._send(200, data,
+                                  ctype=_mime.get(ext, "video/mp4"),
+                                  extra={"Cache-Control": "public, max-age=86400"})
+        return self._send(404, {"error": "not found"}, ctype="text/plain")
 
     def _static(self, path):
         if path in ("/", ""):
@@ -454,6 +481,10 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---- public API v1 (early access, read-only) ----
     def _v1(self, path):
+        # The public developer API was retired in v4.5.0: every /api/v1/*
+        # route now answers 404. (The write-only ingest API is unaffected.)
+        return self._send(404, {"error": "not found"},
+                          extra={"Cache-Control": "no-store"})
         ip = self._client_ip()
         if not rate_ok("v1", ip, 60):
             return self._send(429, {"error": "rate limit exceeded — please slow down"},

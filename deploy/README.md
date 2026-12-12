@@ -4,7 +4,7 @@
 
 - **Public URL: https://sakinah.clankerresearch.org** (HTTPS, Cloudflare
   Universal SSL, HTTP/2).
-- **Current release: Sakinah v4.4.0 - Pi-native** - one self-contained
+- **Current release: Sakinah v4.5.1 - Pi-native** - one self-contained
   frontend, stdlib Python backend, local SQLite, forum, user-posted shorts with
   moderated comments, salah reminders published by the **Salah Reminders**
   account (`@salah`) instead of a pinned card, public search across posts,
@@ -14,7 +14,10 @@
   change, session management, JSON data export, password-confirmed delete
   account), a completely free, waitlisted read-only API (`/api/v1`), and a
   write-only ingest API (`POST /api/ingest/items`) that lands curated
-  scrapes as moderated Curated Feed posts, video embeds, and shorts. The
+  scrapes as moderated Curated Feed posts, video embeds, and shorts,
+  a prayer-aware feed slowdown, shorts interleaved into the main feed, and
+  the **Quran Daily** account (verses + Ramadan/Eid countdowns). The public
+  developer API was retired in v4.5.0 (routes 404, page removed). The
   platform is seeded vast and neutral: 108 communities, 1,150+ posts, 53 member
   profiles, and 26 shorts (30 live with the judge demos). The product ships
   **without bots**; separate demo services (their own repository) drive gentle
@@ -280,11 +283,12 @@ Human accounts, sessions, API keys, and all member content are preserved.
 - Shorts live in dedicated `shorts` + `short_likes` tables so feed queries never
   filter a second content type.
 
-## API v1 (free, waitlisted)
+## API v1 (retired in v4.5.0)
 
-Real and read-only. The API is **completely free**; access is waitlisted and
-keys are issued by hand from the request list. There is no billing and no
-card.
+The public developer API was **removed**: every `/api/v1/*` route now
+returns 404 and the Developer API page/nav entries are gone. The sections
+below are retained only as history. The write-only ingest API (next
+section) is unaffected and remains the only programmatic surface.
 
 - `GET /api/v1/health` is public: service name, version, `status:
   free-waitlist`, `pricing: free`, `access: waitlisted — keys are issued by
@@ -792,6 +796,67 @@ Schema additions are forward-only: `ingest_keys` + `ingest_items` tables and
 - [x] `pi/` refreshed from the live files, including the new
       `ingest_keys.py` row; see `pi/README.md`.
 
+## Verification record - 2026-12-11, v4.5.0 and v4.5.1
+
+v4.5.0 retired the public API and regenerated all feed content; v4.5.1 hid
+the judge login card (credentials are issued to judges privately now),
+added the prayer-window slowdown, and interleaved shorts into the feed.
+Deployment was in-place with a consistent backup at
+`data/sakinah.db.pre-wipe-v45-20261211` before the content wipe. No schema
+change in v4.5.x beyond v4.4.0.
+
+- [x] Public API retired: `server.py` `_v1()` answers 404 for every
+      `/api/v1/*` route; the Developer API page, nav links, and router case
+      are removed from `www/index.html`; Terms §9 retitled to
+      "Third-party access" (retired). `_test_http.py` proves health/feed
+      404 and the absence of the page. Internal v1 library functions remain
+      dormant (unreachable over HTTP).
+- [x] Content regeneration: all posts/shorts/comments/likes/bookmarks/cases
+      and the ingest log were wiped (backup above; users, profiles,
+      communities, memberships, events, and messages kept). Ten parallel
+      content agents (5 accounts each) produced 50 new locked member
+      accounts with 300 posts and 150 comments; `gen_insert.py` landed them
+      through the deterministic moderation scan (258 posts + 3 moderator
+      posts, 60 shorts, 20 comments, 513 likes at insert time). The four
+      judge accounts received fresh mixed posts (general + gentle Islamic),
+      **Moderator Khan** (`@moderator_khan`, role `moderator`, loginable)
+      was added with 3 posts and verified over HTTPS, and **Quran Daily**
+      (`@qurandaily`) posts verses via the AlQuran Cloud API (Uthmani text +
+      Muhammad Asad translation, simple explanations) plus countdowns to
+      Ramadan/Eid al-Fitr/Eid al-Adha (approximate dates, moon-sighting
+      caveat in-post).
+- [x] Feed: attention lag now ramps with time in feed (power curve, capped
+      15 s) and adds a ≥4 s floor inside approximate prayer windows
+      (Fajr/Dhuhr/Asr/Maghrib-iftar/Isha, browser-local); the loader reads
+      "Loading… maybe get off and <amal>. A lazy attempt to prevent
+      doomscrolling." Shorts are interleaved into `act_feed` pages
+      (rotation by pass, excluded from pagination counts); forum threads
+      were already community posts in the feed. Verified live: guest feed
+      page 1 contains 2 `type:"short"` cards and the prayer copy is served.
+- [x] AI clips: 20 clips were rendered on Colab (ffmpeg Ken Burns stills +
+      edge-tts narration of live feed posts), uploaded to
+      `coderofpears/sakinah-ai-clips` on HF, pulled straight to the Pi's SD
+      card (`/mnt/sdcard/media`, the plugged-in `/dev/sda2` ext4 mounted via
+      fstab `nofail`), and attached to their source posts (`media_url`,
+      type `video`). `GET /media/<clip>.mp4` serves `video/mp4` from the SD
+      dir (fallback `www/media`). Motif-Video-2B generation was attempted
+      locally and on Colab T4 but abandoned (offload too slow / direct CUDA
+      OOM at useful sizes); `lightning_gen.py` keeps the GPU pipeline for
+      Lightning T4 runs.
+- [x] Pi resilience: `sakinah` and `cloudflared` carry
+      `/etc/systemd/system/<unit>.service.d/recovery.conf` drop-ins
+      (`Restart=always`, `RestartSec=5`, `StartLimitIntervalSec=0`) on top
+      of their existing boot-enabled units; both survived a reboot during
+      the v4.5.0 work.
+- [x] Judge card hidden (v4.5.1): the sign-in dialog no longer shows demo
+      credentials; all five judge logins (Demo Human 1–4 + Moderator Khan)
+      still work and are issued privately. Local suites pass
+      (`_test_seed.py`, `_test_api.py`, `_test_http.py`, JS check); the SPA
+      reports **Sakinah v4.5.1**. Live hashes: `api.py c79c2c31...3e4f`
+      (90,504 bytes), `server.py 0af4a096...a343` (26,259),
+      `www/index.html 86b3b5c2...e49` (185,360). `pi/` refreshed (see
+      `pi/README.md`).
+
 ## App actions (frontend contract)
 
 `POST /api/<action>` where action is one of:
@@ -833,10 +898,9 @@ from public communities; SQL LIKE wildcards are escaped. `POST /api/person`
 takes `username` and returns the public profile, `following`, and its active
 public posts.
 
-`GET /api/v1/<endpoint>` endpoints are `health` (public), `feed`, `forum`,
-`thread`, `communities`, `community`, `profile`, and `shorts` (key required).
-`limit`/`offset` paginate; responses carry `meta.next_offset` and
-`meta.has_more`. The Developer API page posts to `/api/apirequest`.
+`GET /api/v1/<endpoint>` was retired in v4.5.0: every `/api/v1/*` route
+now returns 404 and there is no public Developer API page. The write-only
+`POST /api/ingest/items` endpoint (see Ingest API above) is unaffected.
 
 ## Demo data
 

@@ -348,12 +348,6 @@ button.rail-profile:hover{background:var(--soft-2)}
 .auth-err{color:var(--red);font-size:12.5px;min-height:18px;margin-top:8px;line-height:1.4}
 .demo-note{font-size:11.5px;color:var(--muted);line-height:1.6;margin-top:14px;padding-top:12px;border-top:1px solid var(--line-2)}
 .demo-note b{color:var(--ink);font-weight:650}
-.judge-card{margin-top:16px;border:1px solid var(--line);border-radius:14px;padding:13px 14px;background:#fbfdfb}
-.judge-card h3{font-size:13px;margin:0 0 3px;color:var(--ink)}
-.judge-card p{font-size:12px;color:var(--muted);line-height:1.5;margin:0 0 8px}
-.judge-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line-2);font-size:12.5px;flex-wrap:wrap}
-.judge-row .who{flex:1;min-width:140px}
-.judge-row code{font-size:11px;background:var(--bg);padding:2px 6px;border-radius:5px}
 .btn.danger{background:var(--red);color:#fff;border-color:var(--red)}
 .danger-zone{border-color:#ecc9c9}
 .set-note{font-size:12.5px;color:var(--muted);line-height:1.6;margin-top:6px}
@@ -361,6 +355,7 @@ button.rail-profile:hover{background:var(--soft-2)}
 .session-row:first-child{border-top:0}
 .post-embed{margin-top:10px;border-radius:14px;overflow:hidden;background:#0b241a;aspect-ratio:16/9}
 .post-embed iframe{width:100%;height:100%;border:0;display:block}
+.post-embed video{width:100%;height:100%;display:block;background:#0b241a}
 
 /* ---------- toast & boot ---------- */
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + var(--safe-b));background:var(--ink);color:#fff;padding:11px 17px;border-radius:12px;font-size:13.5px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:120;max-width:min(92vw,520px);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.22)}
@@ -567,14 +562,6 @@ button.rail-profile:hover{background:var(--soft-2)}
         <button class="btn ghost" id="auth-toggle" style="flex:1">Create account</button>
       </div>
       <div class="auth-legal">By continuing, you agree to the <button type="button" class="link" data-go="terms">Terms of Service</button> and the <button type="button" class="link" data-go="privacy">Privacy Policy</button>.</div>
-      <div class="judge-card" id="judge-card">
-        <h3>Hackathon judge demo accounts</h3>
-        <p>Four ready-made members with posts and shorts. Choose one to log straight in — no sign-up needed.</p>
-        <div class="judge-row"><span class="who"><b>Demo Human 1</b> · @amina</span><code>amina@sakinah.demo</code><code>sakinah-judge-1</code><button type="button" class="btn sm primary" data-judge="1">Log in</button></div>
-        <div class="judge-row"><span class="who"><b>Demo Human 2</b> · @zainab</span><code>zainab@sakinah.demo</code><code>sakinah-judge-2</code><button type="button" class="btn sm primary" data-judge="2">Log in</button></div>
-        <div class="judge-row"><span class="who"><b>Demo Human 3</b> · @aisha</span><code>aisha@sakinah.demo</code><code>sakinah-judge-3</code><button type="button" class="btn sm primary" data-judge="3">Log in</button></div>
-        <div class="judge-row"><span class="who"><b>Demo Human 4</b> · @fatima</span><code>fatima@sakinah.demo</code><code>sakinah-judge-4</code><button type="button" class="btn sm primary" data-judge="4">Log in</button></div>
-      </div>
     </div>
   </div>
 </div>
@@ -585,7 +572,7 @@ button.rail-profile:hover{background:var(--soft-2)}
 <script>
 "use strict";
 // ================= config, state, helpers =================
-const VERSION = "Sakinah v4.4.0";
+const VERSION = "Sakinah v4.5.1";
 const AI = { on: false, reachable: false, status: null };
 const ATT_KEY = "sakinah_feed_seconds";
 const ATT = { seconds: Math.max(0, Number(sessionStorage.getItem(ATT_KEY) || 0) || 0) };
@@ -798,18 +785,55 @@ async function submitAuth() {
 }
 
 // ================= attention guard (60-minute fake lag) =================
-function attentionActive() { return ATT.seconds >= 3600; }
+function attentionActive() { return ATT.seconds >= 300; }
+const AMALS = [
+  "read Ayat al-Kursi",
+  "make tasbeeh for a minute",
+  "pray two rak'ahs",
+  "call your mother",
+  "drink some water",
+  "step outside for fresh air",
+  "read a page of the Qur'an",
+  "make du'a for someone you know",
+  "tidy one small thing nearby",
+  "breathe slowly: in for four, out for four",
+];
+function currentAmal() {
+  return AMALS[Math.floor(ATT.seconds / 45) % AMALS.length];
+}
+// Approximate local prayer windows (minutes from midnight, browser local time):
+// Fajr 04:35-05:35, Dhuhr 11:40-12:40, Asr 14:40-15:40,
+// Maghrib/iftar 17:45-19:15, Isha 19:40-20:40.
+const PRAYER_WINDOWS = [[275, 335], [700, 760], [880, 940], [1065, 1155], [1180, 1240]];
+function inPrayerWindow(now) {
+  const d = now || new Date();
+  const mins = d.getHours() * 60 + d.getMinutes();
+  return PRAYER_WINDOWS.some(w => mins >= w[0] && mins < w[1]);
+}
+function loadingText() {
+  if (inPrayerWindow()) {
+    return "Loading… maybe get off and pray — the feed can wait for salah. A lazy attempt to prevent doomscrolling.";
+  }
+  return "Loading… maybe get off and " + currentAmal() + ". A lazy attempt to prevent doomscrolling.";
+}
 function attentionLagMs() {
-  if (!attentionActive()) return 0;
-  // Deliberate, visible slowdown: 1.2s at the hour, +0.45s per extra minute, capped.
-  return Math.min(5000, 1200 + Math.floor((ATT.seconds - 3600) / 60) * 450);
+  // The longer you stay, the slower the feed gets — worse every minute.
+  // During a prayer window the feed slows further too, salah first.
+  const prayer = inPrayerWindow() ? 4000 : 0;
+  if (ATT.seconds < 45) return prayer;
+  const mins = ATT.seconds / 60;
+  const ramp = Math.min(15000, Math.round(Math.pow(mins, 1.6) * 220));
+  const overHour = ATT.seconds >= 3600
+    ? Math.min(6000, 1200 + Math.floor((ATT.seconds - 3600) / 60) * 300)
+    : 0;
+  return Math.max(ramp, overHour, prayer);
 }
 function attentionCardHtml() {
   if (!attentionActive()) return "";
   const mins = Math.floor(ATT.seconds / 60);
   return '<div class="card attention" id="attention-card"><div class="att-head">' + ic("moon") +
     '<div><b>Attention guard · ' + mins + ' minutes in the feed</b>' +
-    '<p>You asked for endless scroll, so Sakinah keeps it honest: after 60 minutes every load is deliberately slowed and new posts arrive one at a time. Stretch, drink water, or step away for a bit. The feed will wait.</p></div></div></div>';
+    '<p>The longer you stay, the slower new pages load — deliberately, and worse every minute. This is a lazy attempt to prevent doomscrolling: maybe get off and ' + esc(currentAmal()) + '. The feed will wait; it is not going anywhere without you.</p></div></div></div>';
 }
 function updateAttentionSlot() {
   if (S.view !== "feed" || $("#app").style.display === "none") return;
@@ -885,7 +909,6 @@ function renderChrome() {
   left += '</div><div class="rail-sep"></div><div class="rail-menu">';
   if (member) left += railLink("settings", "Settings", "gear");
   if (staff) left += railLink("moderation", "Moderation", "scales");
-  left += railLink("api", "Developer API", "code");
   left += railLink("terms", "Terms of Service", "shield");
   left += railLink("privacy", "Privacy Policy", "lock");
   left += "</div>";
@@ -920,7 +943,6 @@ function renderView() {
     case "community": return renderCommunity(S.commId);
     case "forum": return renderForum();
     case "thread": return renderThread(S.threadId);
-    case "api": return renderApiPage();
     case "events": return renderEvents();
     case "messages": return renderMessages();
     case "conversation": return renderConversation(S.convId);
@@ -1096,10 +1118,10 @@ async function loadFeedPage(gen, first = false) {
   S.feed.loading = true;
   const lag = attentionLagMs();
   const sentinel = $("#feed-sentinel");
-  if (sentinel) sentinel.innerHTML = '<div class="feed-loader ' + (lag ? "slow" : "") + '"><span class="spinner"></span> ' + (lag ? "Attention guard: pacing this load…" : "Loading more…") + "</div>";
+  if (sentinel) sentinel.innerHTML = '<div class="feed-loader ' + (lag ? "slow" : "") + '"><span class="spinner"></span> ' + (lag ? loadingText() : "Loading more…") + "</div>";
   try {
     if (lag) await sleep(lag);
-    const j = await api("feed", { mode: S.feedMode, offset: S.feed.offset, limit: 6 });
+    const j = await api("feed", { mode: S.feedMode, offset: S.feed.offset, limit: 6, pass: S.feed.pass });
     if (gen !== S.feed.gen) return;
     document.querySelectorAll("#feed-list .skeleton").forEach(el => el.remove());
     const posts = j.posts || [];
@@ -1170,6 +1192,16 @@ function attachFeedObserver(gen) {
   S.feed.observer.observe(el);
 }
 function postHtml(p) {
+  if (p.type === "short" && p.short) {
+    const sa = p.short.author || { display_name: "?", username: "?", avatar_color: "#14532d" };
+    return '<article class="card post" data-short-feed="' + esc(p.short.id || p.id || "") + '">' +
+      '<div class="post-head"><div class="avatar" style="background:' + esc(sa.avatar_color || "#14532d") + '">' + esc(initials(sa.display_name)) + '</div>' +
+      '<div class="post-meta"><div class="post-name"><button class="author-link" data-person="' + esc(sa.username || "") + '"><b>' + esc(sa.display_name || "Member") + "</b></button>" + (sa.is_bot ? '<span class="chip bot">bot</span>' : "") + '<span class="uname">@' + esc(sa.username || "") + '</span></div>' +
+      '<div class="post-sub"><span title="' + esc(fmtTime(p.short.created_at)) + '">' + esc(relTime(p.short.created_at)) + "</span><span>·</span>" +
+      '<span class="chip rec">Short</span></div></div></div>' +
+      '<div class="post-text">' + linkify(p.short.text) + "</div>" +
+      '<div style="margin-top:10px"><button class="btn primary sm" data-go="shorts">Watch in Shorts</button></div></article>';
+  }
   const a = p.author || { display_name: "?", username: "?", avatar_color: "#14532d" };
   const mine = S.user && a.id === S.user.id;
   const liked = !!p.liked_by_me, saved = !!p.bookmarked_by_me;
@@ -1179,7 +1211,9 @@ function postHtml(p) {
     : "";
   const embed = (p.media_url && /^https:\/\/www\.youtube-nocookie\.com\/embed\/[\w-]+$/.test(p.media_url))
     ? '<div class="post-embed"><iframe src="' + esc(p.media_url) + '" loading="lazy" sandbox="allow-scripts allow-same-origin allow-presentation" allowfullscreen referrerpolicy="no-referrer" title="Video"></iframe></div>'
-    : "";
+    : (p.media_url && /^\/media\/[\w.-]+\.mp4$/.test(p.media_url))
+      ? '<div class="post-embed"><video controls preload="metadata" playsinline src="' + esc(p.media_url) + '"></video></div>'
+      : "";
   return '<article class="card post ' + (p.type === "fundraiser" ? "fundraiser" : "") + '" data-post="' + p.id + '">' +
     '<div class="post-head"><div class="avatar" style="background:' + esc(a.avatar_color || "#14532d") + '">' + esc(initials(a.display_name)) + '</div>' +
     '<div class="post-meta"><div class="post-name"><button class="author-link" data-person="' + esc(a.username || "") + '"><b>' + esc(a.display_name || "Member") + "</b></button>" + (a.is_bot ? '<span class="chip bot">bot</span>' : "") + '<span class="uname">@' + esc(a.username || "") + '</span></div>' +
@@ -1661,42 +1695,6 @@ async function renderThread(id) {
   }
 }
 
-// ================= developer API =================
-function renderApiPage() {
-  const box = $("#main");
-  if (!box) return;
-  box.innerHTML = '<div class="view"><div class="view-head"><div><h1>Developer API</h1><div class="sub">Read-only public data for research, digests, and community tools. Completely free — access is waitlisted and keys are issued by hand. No billing, no card.</div></div><span class="chip gold">free · waitlisted</span></div>' +
-    '<div class="price-grid"><article class="price-card featured"><span class="chip rec">waitlist</span><h3>Free</h3><div class="price">$0 <small>forever</small></div><ul class="price-list"><li>All read endpoints</li><li>Active public content only</li><li>Pagination with offset</li><li>Fair-use rate limits</li><li>Key issued by hand from the waitlist</li></ul></article></div>' +
-    '<section class="card" style="margin-top:12px"><div class="rail-title">' + ic("code") + 'Endpoints</div>' +
-    '<table class="api-table"><thead><tr><th>Method</th><th>Path</th><th>Returns</th></tr></thead><tbody>' +
-    '<tr><td>GET</td><td><code>/api/v1/health</code></td><td>Service status and endpoint list. No key required.</td></tr>' +
-    '<tr><td>GET</td><td><code>/api/v1/feed?limit=20&amp;offset=0</code></td><td>Active public posts with counts. Paginated.</td></tr>' +
-    '<tr><td>GET</td><td><code>/api/v1/forum?limit=30&amp;offset=0</code></td><td>Active public threads with community and reply counts. Paginated.</td></tr>' +
-    '<tr><td>GET</td><td><code>/api/v1/thread?id=&lt;post-id&gt;</code></td><td>One public thread and its replies.</td></tr>' +
-    '<tr><td>GET</td><td><code>/api/v1/communities?limit=100</code></td><td>Public community directory with member counts.</td></tr>' +
-    '<tr><td>GET</td><td><code>/api/v1/community?id=&lt;community-id&gt;</code></td><td>One public community summary.</td></tr>' +
-    '<tr><td>GET</td><td><code>/api/v1/profile?username=&lt;handle&gt;</code></td><td>Public profile summary and public post count.</td></tr>' +
-    '<tr><td>GET</td><td><code>/api/v1/shorts?limit=20&amp;offset=0</code></td><td>Active public shorts. Read-only.</td></tr>' +
-    "</tbody></table>" +
-    '<div class="api-note" style="margin-top:10px">Authenticate with <code>Authorization: Bearer &lt;key&gt;</code> or <code>X-API-Key</code>. Keys are stored only as SHA-256 hashes and are issued by hand from the waitlist — the API is free and stays free. Private, held, and restricted content is never exposed. Send a descriptive <code>User-Agent</code>; the edge rejects some default library agents (Cloudflare error 1010) before the request reaches the app.</div>' +
-    '<pre class="code-block" style="margin-top:12px">curl -s "https://sakinah.clankerresearch.org/api/v1/feed?limit=3" \\\n  -H "Authorization: Bearer &lt;your-key&gt;"</pre></section>' +
-    '<section class="card" style="margin-top:12px"><div class="rail-title">' + ic("send") + 'Request access</div>' +
-    '<div id="api-form-slot"><div class="api-form"><div class="row"><input id="api-email" type="email" maxlength="254" placeholder="you@example.com" aria-label="Email"></div>' +
-    '<textarea id="api-use" rows="3" maxlength="600" placeholder="What would you build, and roughly what volume do you need?" aria-label="Use case"></textarea>' +
-    '<div class="row"><span class="tiny muted">Free forever. We reply by email when your key is ready.</span><span class="spacer"></span><button class="btn primary" id="api-send">Join the waitlist</button></div></div></div>' +
-    '<div class="tiny muted" style="margin-top:10px">Need a data export or a research partnership instead? Mention it in the use case; requests are stored securely and reviewed by the maintainer.</div></section></div>';
-  $("#api-send").onclick = () => guard(async () => {
-    const email = ($("#api-email")?.value || "").trim();
-    const useCase = ($("#api-use")?.value || "").trim();
-    if (!email) { toast("Enter your email address.", true); return; }
-    const j = await api("apirequest", { email, use_case: useCase });
-    $("#api-form-slot").innerHTML = '<div class="match-card"><span class="chip rec">request received</span><b>' +
-      (j.already ? "You are already on the list." : "You are on the waitlist.") +
-      '</b><div class="small muted">We review requests by hand and email your free key when it is ready. No key is issued automatically.</div></div>';
-    toast("API request received.");
-  });
-}
-
 // ================= events =================
 async function renderEvents() {
   const box = $("#main");
@@ -2080,7 +2078,7 @@ function renderTerms() {
     '<h2>6. Moderation and appeals</h2><p>Sakinah uses deterministic checks and, where available, an AI reviewer before publication. A held post pauses distribution; restricted posts stay out of recommendations; removed posts are hidden. A human reviews appeals. Moderation is not perfect, and it is not a substitute for emergency services or professional advice. Do not rely on Sakinah to contact emergency services.</p>' +
     '<h2>7. Acceptable use</h2><p>Do not use Sakinah to:</p><ul><li>threaten, harass, defame, or expose private information about someone;</li><li>commit fraud, distribute malware, or run scams;</li><li>impersonate another person or misrepresent an affiliation;</li><li>scrape, overload, or probe the service without written permission;</li><li>break the law or encourage others to do so.</li></ul>' +
     '<h2>8. Fundraising and third-party links</h2><p>Sakinah may show clearly labelled fundraising spotlights supplied by third parties such as LaunchGood. We do not process those donations and do not control the campaigns. Check the campaign page and the organisation behind it before giving. Links to other sites are provided for convenience; their terms and privacy practices apply.</p>' +
-    '<h2>9. Developer API</h2><p>The read-only API is in early access. Keys are issued by hand, may be rate-limited, and may be revoked for abuse or to protect the service. Do not resell access or use the API to build a competing product. API use is also subject to the licence included with the source.</p>' +
+    '<h2>9. Third-party access</h2><p>Programmatic public access to Sakinah has been retired and is no longer available. Please use the website itself. Approved internal pipelines use a private ingest key; that is not a public API and keys are never issued to the public.</p>' +
     '<h2>10. Ending use</h2><p>You may stop using Sakinah at any time. We may suspend or end access if these terms are seriously or repeatedly broken, if required by law, or to protect other people and the service. Where it is reasonable, we will explain why.</p>' +
     '<h2>11. Disclaimers</h2><p>Sakinah is provided "as is" and "as available". To the extent the law allows, we disclaim implied warranties of merchantability, fitness for a particular purpose, and non-infringement. We do not promise uninterrupted or error-free operation, or that content is accurate. Nothing in these terms limits rights you have under mandatory consumer law.</p>' +
     '<h2>12. Limitation of liability</h2><p>To the extent the law allows, Sakinah is not liable for indirect, incidental, special, consequential, or punitive loss, or for lost data, profits, or goodwill arising from your use of the service. Our total liability for a claim relating to the service is limited to the greater of the amount you paid us in the twelve months before the claim (if any) or USD 50.</p>' +
@@ -2114,7 +2112,7 @@ function renderPrivacy() {
 // ================= settings =================
 function attentionStatusText() {
   const m = Math.floor(ATT.seconds / 60), s = ATT.seconds % 60;
-  return m + " min " + String(s).padStart(2, "0") + " s" + (attentionActive() ? " — guard active" : " — below 60 minutes");
+  return m + " min " + String(s).padStart(2, "0") + " s" + (attentionActive() ? " — guard active, pages arriving slowly on purpose" : " — below 5 minutes");
 }
 async function renderSettings() {
   const box = $("#main");
@@ -2143,7 +2141,7 @@ async function renderSettings() {
     '<div class="principle">' + ic("shield") + "<span>Custom audiences exist in the data model and API; this build exposes public, connections, and only me.</span></div></section>" +
     '<section class="card"><div class="rail-title">' + ic("moon") + "Attention guard</div>" +
     '<div class="set-row"><span class="lbl">Feed time</span><span id="att-status">' + attentionStatusText() + "</span></div>" +
-    '<div class="tiny muted" style="line-height:1.55">The guard tracks only time spent in the feed, pauses in background tabs, and resets per browser session. After 60 minutes each next page is deliberately delayed and cards arrive one at a time.</div></section>' +
+    '<div class="tiny muted" style="line-height:1.55">The guard tracks only time spent in the feed, pauses in background tabs, and resets per browser session. The longer you stay, the slower each next page loads — deliberately, and worse every minute, and prayer windows slow the feed too. This is a lazy attempt to prevent doomscrolling.</div></section>' +
     '<section class="card"><div class="rail-title">' + ic("shield") + "Moderation" + '</div><div class="tiny muted" style="line-height:1.6">Post decisions are graded by harm and benefit (N = H − 0.5·B). Held posts pause distribution; restricted posts stay out of recommendations; removed posts can be appealed from Your space. ' + (staff ? "As staff you also see the Moderation queue." : "Moderators are humans and their names are kept in the audit log.") + "</div>" +
     (staff ? '<div class="row" style="margin-top:9px"><button class="btn sm" data-go="moderation">Open moderation</button></div>' : "") + "</section>" +
     '<section class="card"><div class="rail-title">' + ic("shield") + "Terms, privacy & contact</div>" +
@@ -2471,23 +2469,6 @@ function wireAuth() {
   $("#auth").addEventListener("click", e => { if (e.target === $("#auth")) closeAuth(); });
   $("#auth-toggle").onclick = () => { authMode = authMode === "signup" ? "login" : "signup"; setAuthMode(); };
   $("#auth-submit").onclick = () => guard(submitAuth);
-  const JUDGE_ACCOUNTS = {
-    "1": ["amina@sakinah.demo", "sakinah-judge-1"],
-    "2": ["zainab@sakinah.demo", "sakinah-judge-2"],
-    "3": ["aisha@sakinah.demo", "sakinah-judge-3"],
-    "4": ["fatima@sakinah.demo", "sakinah-judge-4"],
-  };
-  document.querySelectorAll("[data-judge]").forEach(btn => {
-    btn.onclick = () => {
-      const a = JUDGE_ACCOUNTS[btn.getAttribute("data-judge")];
-      if (!a) return;
-      authMode = "login";
-      setAuthMode();
-      $("#a-email").value = a[0];
-      $("#a-pass").value = a[1];
-      guard(submitAuth);
-    };
-  });
   ["#a-pass", "#a-user", "#a-name", "#a-int"].forEach(sel => {
     const el = $(sel);
     if (el) el.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); guard(submitAuth); } });
