@@ -19,7 +19,7 @@ with idempotent dedupe by external id.
 | File | Bytes | SHA-256 |
 |---|---|---|
 | `server.py` | 26,259 | `0af4a0968a274e19c386432fbd33af6456ee1fc866aa3efc4b77f8d28ea4a343` |
-| `api.py` | 90,504 | `c79c2c3138046665ecba9cac844f7a3a6ebe9acf7f743915c1cdff8609a13e4f` |
+| `api.py` | 91,800 | `bbcd749fd14c078c45dc66b94ba9d9f2a4d06ccb3f660e2bb1c68c11115364f7` |
 | `salah.py` | 4,694 | `6130a73c1aee38ccd5cde3f9c4ae759c86e286413b4696b14ad6dc0cfb7d5842` |
 | `auth.py` | 2,965 | `78510878db7188b94801baa8938cb45f90eea63de297c96fd7aa92878476f57d` |
 | `db.py` | 13,937 | `20c3dbb72ef2206b0b0b9b733463d98604b5ec50530674ba40786b0c9d226cbd` |
@@ -30,7 +30,7 @@ with idempotent dedupe by external id.
 | `seed_vast.py` | 52,466 | `d4586994c0a2a66e0a8e8d1613ed372ca70aebbb57dddb71e76dec3718e2f80d` |
 | `api_keys.py` | 3,552 | `a14a0aa18fc64d517079c89fb3b9fce32b70f92e94cf6f95c723be78980c9c29` |
 | `sakinah.service` | 622 | `aab924d815b5f94a1b6fe752cbb76cf0838a4b0a99152b612eb7ac49a190b400` |
-| `www/index.html` | 185,360 | `86b3b5c2d650641fb18790a6126371670a8d58e64b92097a55d28f0165819e49` |
+| `www/index.html` | 187,001 | `0290364061454d8a6902212bcb850e63d4e14a7ec0bb37b2ae21e109213ae29d` |
 
 `sakinah.service`, `moderation.py`, `ai.py`, `seed.py`, and `seed_vast.py` are
 unchanged from v4.0.0. v4.1.0 added the `short_comments` table and its indexes
