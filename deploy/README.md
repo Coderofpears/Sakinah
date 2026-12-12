@@ -856,6 +856,32 @@ change in v4.5.x beyond v4.4.0.
       (90,504 bytes), `server.py 0af4a096...a343` (26,259),
       `www/index.html 86b3b5c2...e49` (185,360). `pi/` refreshed (see
       `pi/README.md`).
+- [x] Moderator inbox: moderators (Moderator Khan and the private
+      **Moderator Main**, `@moderator_main`) can list API waitlist requests
+      (`apirequests`), reply by email from the Moderation view, and mark
+      them replied (`apirequest-reply`, audited); queue/appeal payloads
+      carry author emails. Judge passwords (Demo Human 1–4 + Moderator
+      Khan) were rotated after deploy — values in older commits and in
+      `demo_content.py` are dead. Live hashes after this round:
+      `api.py bbcd749f...64f7` (91,800 bytes),
+      `www/index.html 02903640...29d` (187,001 bytes; since superseded by
+      v4.5.2 `69f2561f...4973`, 185,889 bytes).
+- [x] Quran Daily follow-up: verse posts link to
+      `https://quran.com/<surah>/<ayah>`; the initial six posts were
+      replaced with three linked verse posts, and countdowns post only
+      when ≤30 days out (none qualified on 2026-12-12).
+- [x] AI clips batch 2: 12 more ffmpeg/TTS clips rendered on Colab (Piper
+      offline TTS after edge-tts began refusing calls), uploaded to
+      `coderofpears/sakinah-ai-clips`, pulled to `/mnt/sdcard/media`, and
+      attached (6 landed on posts that already had batch-1 clips after
+      feed drift). Live totals: 32 clip files, 26 video posts.
+      Motif-Video-2B remains impractical on Colab T4 (offload too slow,
+      direct CUDA OOM at useful sizes); `lightning_gen.py` keeps that path
+      for Lightning runs.
+- [x] Feed slowdown v4.5.2: after 15 minutes of continuous feed scrolling
+      each new page is delayed by a flat +5 s; the counter resets at the
+      top of every hour. Nothing shows in the feed (plain "Loading more…",
+      no attention card) — the explanation lives only in Settings.
 
 ## App actions (frontend contract)
 
