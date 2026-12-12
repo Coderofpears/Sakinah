@@ -572,7 +572,7 @@ button.rail-profile:hover{background:var(--soft-2)}
 <script>
 "use strict";
 // ================= config, state, helpers =================
-const VERSION = "Sakinah v4.5.1";
+const VERSION = "Sakinah v4.5.2";
 const AI = { on: false, reachable: false, status: null };
 const ATT_KEY = "sakinah_feed_seconds";
 const ATT = { seconds: Math.max(0, Number(sessionStorage.getItem(ATT_KEY) || 0) || 0) };
@@ -784,8 +784,14 @@ async function submitAuth() {
   }
 }
 
-// ================= attention guard (60-minute fake lag) =================
-function attentionActive() { return ATT.seconds >= 300; }
+// ================= feed slowdown (15-minute rule, hourly reset) =================
+// After 15 minutes of scrolling the feed, every new page arrives 5 seconds
+// later. The counter resets at the top of every hour. Nothing about it is
+// shown in the feed; Settings explains it.
+const ATT_HOUR_KEY = "sakinah_feed_hour";
+function attentionHourNow() { return Math.floor(Date.now() / 3600000); }
+function attentionActive() { return ATT.seconds >= 900; }
+function attentionLagMs() { return attentionActive() ? 5000 : 0; }
 const AMALS = [
   "read Ayat al-Kursi",
   "make tasbeeh for a minute",
@@ -801,51 +807,33 @@ const AMALS = [
 function currentAmal() {
   return AMALS[Math.floor(ATT.seconds / 45) % AMALS.length];
 }
-// Approximate local prayer windows (minutes from midnight, browser local time):
-// Fajr 04:35-05:35, Dhuhr 11:40-12:40, Asr 14:40-15:40,
-// Maghrib/iftar 17:45-19:15, Isha 19:40-20:40.
-const PRAYER_WINDOWS = [[275, 335], [700, 760], [880, 940], [1065, 1155], [1180, 1240]];
-function inPrayerWindow(now) {
-  const d = now || new Date();
-  const mins = d.getHours() * 60 + d.getMinutes();
-  return PRAYER_WINDOWS.some(w => mins >= w[0] && mins < w[1]);
-}
-function loadingText() {
-  if (inPrayerWindow()) {
-    return "Loading… maybe get off and pray — the feed can wait for salah. A lazy attempt to prevent doomscrolling.";
-  }
-  return "Loading… maybe get off and " + currentAmal() + ". A lazy attempt to prevent doomscrolling.";
-}
-function attentionLagMs() {
-  // The longer you stay, the slower the feed gets — worse every minute.
-  // During a prayer window the feed slows further too, salah first.
-  const prayer = inPrayerWindow() ? 4000 : 0;
-  if (ATT.seconds < 45) return prayer;
-  const mins = ATT.seconds / 60;
-  const ramp = Math.min(15000, Math.round(Math.pow(mins, 1.6) * 220));
-  const overHour = ATT.seconds >= 3600
-    ? Math.min(6000, 1200 + Math.floor((ATT.seconds - 3600) / 60) * 300)
-    : 0;
-  return Math.max(ramp, overHour, prayer);
-}
-function attentionCardHtml() {
-  if (!attentionActive()) return "";
-  const mins = Math.floor(ATT.seconds / 60);
-  return '<div class="card attention" id="attention-card"><div class="att-head">' + ic("moon") +
-    '<div><b>Attention guard · ' + mins + ' minutes in the feed</b>' +
-    '<p>The longer you stay, the slower new pages load — deliberately, and worse every minute. This is a lazy attempt to prevent doomscrolling: maybe get off and ' + esc(currentAmal()) + '. The feed will wait; it is not going anywhere without you.</p></div></div></div>';
-}
+function attentionCardHtml() { return ""; }
 function updateAttentionSlot() {
-  if (S.view !== "feed" || $("#app").style.display === "none") return;
   const slot = $("#attention-slot");
-  if (slot) slot.innerHTML = attentionCardHtml();
+  if (slot) slot.innerHTML = "";
 }
 function startAttentionClock() {
+  let hour = attentionHourNow();
+  try {
+    if (Number(sessionStorage.getItem(ATT_HOUR_KEY) || hour) !== hour) {
+      ATT.seconds = 0;
+      sessionStorage.setItem(ATT_KEY, "0");
+    }
+    sessionStorage.setItem(ATT_HOUR_KEY, String(hour));
+  } catch { /* ignore */ }
   setInterval(() => {
+    const h = attentionHourNow();
+    if (h !== hour) {
+      hour = h;
+      ATT.seconds = 0;
+      try {
+        sessionStorage.setItem(ATT_KEY, "0");
+        sessionStorage.setItem(ATT_HOUR_KEY, String(h));
+      } catch { /* ignore */ }
+    }
     if (S.view === "feed" && $("#app").style.display !== "none" && !document.hidden) {
       ATT.seconds += 10;
       try { sessionStorage.setItem(ATT_KEY, String(ATT.seconds)); } catch { /* ignore */ }
-      if (attentionActive()) updateAttentionSlot();
     }
   }, 10000);
 }
@@ -1118,7 +1106,7 @@ async function loadFeedPage(gen, first = false) {
   S.feed.loading = true;
   const lag = attentionLagMs();
   const sentinel = $("#feed-sentinel");
-  if (sentinel) sentinel.innerHTML = '<div class="feed-loader ' + (lag ? "slow" : "") + '"><span class="spinner"></span> ' + (lag ? loadingText() : "Loading more…") + "</div>";
+  if (sentinel) sentinel.innerHTML = '<div class="feed-loader ' + (lag ? "slow" : "") + '"><span class="spinner"></span> ' + "Loading more…" + "</div>";
   try {
     if (lag) await sleep(lag);
     const j = await api("feed", { mode: S.feedMode, offset: S.feed.offset, limit: 6, pass: S.feed.pass });
@@ -1173,7 +1161,7 @@ function updateFeedEnd() {
   if (!sentinel) return;
   if (S.feed.hasMore) {
     const lag = attentionLagMs();
-    sentinel.innerHTML = '<div class="feed-loader ' + (lag ? "slow" : "") + '"><span class="spinner"></span> ' + (lag ? "Attention guard: pacing this load…" : "Loading more…") + "</div>";
+    sentinel.innerHTML = '<div class="feed-loader ' + (lag ? "slow" : "") + '"><span class="spinner"></span> ' + "Loading more…" + "</div>";
     return;
   }
   const n = S.feed.seen.size;
@@ -2119,7 +2107,7 @@ function renderPrivacy() {
 // ================= settings =================
 function attentionStatusText() {
   const m = Math.floor(ATT.seconds / 60), s = ATT.seconds % 60;
-  return m + " min " + String(s).padStart(2, "0") + " s" + (attentionActive() ? " — guard active, pages arriving slowly on purpose" : " — below 5 minutes");
+  return m + " min " + String(s).padStart(2, "0") + " s" + (attentionActive() ? " — slowdown on (+5s a page)" : " — below 15 minutes");
 }
 async function renderSettings() {
   const box = $("#main");
@@ -2148,7 +2136,7 @@ async function renderSettings() {
     '<div class="principle">' + ic("shield") + "<span>Custom audiences exist in the data model and API; this build exposes public, connections, and only me.</span></div></section>" +
     '<section class="card"><div class="rail-title">' + ic("moon") + "Attention guard</div>" +
     '<div class="set-row"><span class="lbl">Feed time</span><span id="att-status">' + attentionStatusText() + "</span></div>" +
-    '<div class="tiny muted" style="line-height:1.55">The guard tracks only time spent in the feed, pauses in background tabs, and resets per browser session. The longer you stay, the slower each next page loads — deliberately, and worse every minute, and prayer windows slow the feed too. This is a lazy attempt to prevent doomscrolling.</div></section>' +
+    '<div class="tiny muted" style="line-height:1.55">The feed tracks time spent scrolling it (it pauses in background tabs) and resets every hour. After 15 minutes of continuous scrolling, each new page is delayed by 5 seconds — quietly, with nothing shown in the feed. This is a lazy attempt to prevent doomscrolling: maybe get off and stretch, pray, or step outside.</div></section>' +
     '<section class="card"><div class="rail-title">' + ic("shield") + "Moderation" + '</div><div class="tiny muted" style="line-height:1.6">Post decisions are graded by harm and benefit (N = H − 0.5·B). Held posts pause distribution; restricted posts stay out of recommendations; removed posts can be appealed from Your space. ' + (staff ? "As staff you also see the Moderation queue." : "Moderators are humans and their names are kept in the audit log.") + "</div>" +
     (staff ? '<div class="row" style="margin-top:9px"><button class="btn sm" data-go="moderation">Open moderation</button></div>' : "") + "</section>" +
     '<section class="card"><div class="rail-title">' + ic("shield") + "Terms, privacy & contact</div>" +
@@ -2289,10 +2277,10 @@ function renderApiPanel() {
   const panel = $("#api-panel");
   if (!panel) return;
   panel.innerHTML = '<div class="note" style="margin-top:10px">Operator tools. Not part of the member experience.</div><div class="col" style="gap:8px;margin-top:9px">' +
-    '<div class="row" style="flex-wrap:wrap;gap:7px"><button class="btn sm" id="att-arm">Arm attention guard (60 min)</button><button class="btn sm" id="att-reset">Reset feed clock</button><button class="btn sm" id="ai-check">Check AI proxy</button></div>' +
+    '<div class="row" style="flex-wrap:wrap;gap:7px"><button class="btn sm" id="att-arm">Arm feed slowdown (15 min)</button><button class="btn sm" id="att-reset">Reset feed clock</button><button class="btn sm" id="ai-check">Check AI proxy</button></div>' +
     '<div class="tiny muted" id="panel-out" style="line-height:1.5">Feed seconds: ' + ATT.seconds + " · logged " + (S.user ? "in" : "out") + " · " + esc(location.origin) + "</div></div>";
   $("#att-arm").onclick = () => {
-    ATT.seconds = 3601;
+    ATT.seconds = 901;
     try { sessionStorage.setItem(ATT_KEY, String(ATT.seconds)); } catch { /* ignore */ }
     attentionArmedToast();
     updateAttentionSlot();
@@ -2319,7 +2307,7 @@ function renderApiPanel() {
         : "AI proxy unreachable from this origin.";
   });
 }
-function attentionArmedToast() { toast("Attention guard armed: the next feed pages will be slowed deliberately."); }
+function attentionArmedToast() { toast("Feed slowdown armed: pages now arrive 5 seconds later."); }
 // ================= joins, reports, interactions =================
 async function toggleJoin(id) {
   if (!requireMember("Join Sakinah to join a community.")) return;

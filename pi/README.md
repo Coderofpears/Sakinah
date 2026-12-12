@@ -30,7 +30,7 @@ with idempotent dedupe by external id.
 | `seed_vast.py` | 52,466 | `d4586994c0a2a66e0a8e8d1613ed372ca70aebbb57dddb71e76dec3718e2f80d` |
 | `api_keys.py` | 3,552 | `a14a0aa18fc64d517079c89fb3b9fce32b70f92e94cf6f95c723be78980c9c29` |
 | `sakinah.service` | 622 | `aab924d815b5f94a1b6fe752cbb76cf0838a4b0a99152b612eb7ac49a190b400` |
-| `www/index.html` | 187,001 | `0290364061454d8a6902212bcb850e63d4e14a7ec0bb37b2ae21e109213ae29d` |
+| `www/index.html` | 185,889 | `69f2561f5e8324f6adc1967516cf8a5c10d2e2dd053e5900d57e70f1a09c4973` |
 
 `sakinah.service`, `moderation.py`, `ai.py`, `seed.py`, and `seed_vast.py` are
 unchanged from v4.0.0. v4.1.0 added the `short_comments` table and its indexes
