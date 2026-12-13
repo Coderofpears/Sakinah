@@ -43,22 +43,32 @@ and moderation do.
 Browser (one self-contained HTML file)
    │  HTTPS (same origin only)
    ▼
-Cloudflare  ──►  cloudflared tunnel
-                    │
-                    ▼
-             Raspberry Pi · Python 3.13 stdlib · :8080
-                    ├── www/index.html      static app
-                    ├── /api/*              auth, feed, posts, forum, messages, moderation
-                    ├── /api/v1/*           early-access read API (hashed keys)
-                    ├── SQLite (WAL)        ./data/sakinah.db
-                    └── /ai/*               free OpenRouter decider (key server-side)
+Cloudflare edge · sakinah.clankerresearch.org
+   │
+   ├── Worker `sakinah-router`
+   │      ├── Pi healthy ──► cloudflared tunnel ──► Raspberry Pi · Python 3.13 stdlib · :8080
+   │      │                                          ├── www/index.html   static app
+   │      │                                          ├── /api/*           auth, feed, forum, messages, moderation
+   │      │                                          ├── /api/v1/*        early-access read API
+   │      │                                          └── /ai/*            OpenRouter decider
+   │      └── Pi down ──► Netlify static SPA (same shell; API returns JSON 503)
+   │
+   └── Pi origin · pisakinah.clankerresearch.org ──► cloudflared ──► :8080
+
+Live data: Supabase Postgres, shared by both public surfaces (SQLite snapshot fallback).
 ```
 
-- **Public URL**: `https://sakinah.clankerresearch.org` (Running on one Raspberry Pi 5 via Cloudflare Tunnel +
-  Universal SSL).
+- **Public URL**: `https://sakinah.clankerresearch.org` — Cloudflare Worker
+  `sakinah-router` tries the Raspberry Pi first and serves the Netlify build of
+  the same SPA if the Pi is unreachable. If the Worker itself fails, the route
+  fails open to Netlify.
 - **App server**: Raspberry Pi `PiAgent` (10.0.0.227), port 8080, systemd
-  services `sakinah` and `cloudflared`, both **enabled at boot**.
-- **Database**: local SQLite in WAL mode. No Supabase, no external database.
+  services `sakinah` and `cloudflared`, both **enabled at boot** and
+  reboot-tested.
+- **Database**: Supabase Postgres through the IPv4 session pooler; the Pi falls
+  back to a local SQLite snapshot only when the DSN is unset. The public Pi
+  origin and the Netlify API proxy therefore read and write the same live
+  database.
 - **Auth**: Encrypted Login Systems.
 - **AI**: In The actual product, we use our in-house classifiers and systems. We have placed similar systems into the open source release.
 ## Demo For Hackathon
