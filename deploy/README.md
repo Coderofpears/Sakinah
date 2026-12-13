@@ -9,7 +9,9 @@
   (`guileless-sunflower-493305.netlify.app`) at the same URL and returns a
   clean JSON 503 for `/api/*` and `/ai/*`. The DNS record stays a proxied
   CNAME to Netlify, so even a Worker failure falls back to the static site
-  (route failure mode: fail open).
+  (route failure mode: fail open). Worker source lives at
+  `deploy/cloudflare-worker.js`; Pi responses carry `x-sakinah-node: primary`
+  and Netlify responses `x-sakinah-node: fallback`.
 - **Pi origin: https://pisakinah.clankerresearch.org** — the Pi-native app
   (SPA + API) through Cloudflare Tunnel. The Worker uses it as the primary
   instance; Netlify's own `/api/*`, `/media/*`, and `/ai/*` proxy also points
@@ -45,13 +47,17 @@
   `/etc/cloudflared/57d12064-a1f6-477b-b717-70a452120332.json` (root, 600).
 - **DNS zone**: `clankerresearch.org` on Cloudflare. `sakinah` is a proxied
   CNAME to `guileless-sunflower-493305.netlify.app`; `pisakinah` is a proxied
-  tunnel CNAME. (`pi.sakinah` is a second-level name that Cloudflare's free
-  certificate does not cover, so the live Pi origin is `pisakinah`.)
+  tunnel CNAME. The old `pi.sakinah` record was removed: it is a second-level
+  name that Cloudflare's free certificate does not cover, so `pisakinah` is the
+  only Pi hostname.
 - **Database: Supabase Postgres `Sakinah`** (`tsftbkwvgqswvzbbummx`,
   us-west-2) through the IPv4 session pooler. 26 public tables; 5,823 rows
   imported from the final Pi snapshot on 2026-12-13. `SAKINAH_PG_DSN` lives in
-  `/etc/sakinah.env` (root, 600), loaded by
-  `/etc/systemd/system/sakinah.service.d/pg.conf`. SQLite at
+  `/etc/sakinah.env` (root, 600) and is also embedded as a root-only
+  `Environment=` line in `/etc/systemd/system/sakinah.service.d/pg.conf`
+  (600). The drop-in copy keeps the service on Postgres even if the env file is
+  damaged by a power loss; the backup service has the same DSN in its own
+  drop-in. SQLite at
   `/home/user/sakinah/data/sakinah.db` remains the automatic fallback when the
   DSN is unset, but it is no longer the live store.
 - **Backups**: `sakinah-backup.timer` runs `pg_backup.py` daily at 03:30
@@ -480,7 +486,13 @@ database reset. The Pi stays online as a full second instance.
   URL, answers `/api/*` and `/ai/*` with a JSON 503 (there is no second API
   host), and redirects to netlify.app only if Netlify itself fails. Worker
   failures are set to **fail open**, so requests proceed to the Netlify origin
-  underneath the route. The `sakinah` CNAME stays pointed at Netlify.
+  underneath the route. The `sakinah` CNAME stays pointed at Netlify. Source:
+  `deploy/cloudflare-worker.js`. Healthy Pi responses are tagged
+  `x-sakinah-node: primary`, fallback responses `x-sakinah-node: fallback`.
+  A full reboot test on 2026-12-13 stayed on Netlify while the Pi booted and
+  switched back to primary automatically; a controlled stop drill also served
+  the Netlify shell with a JSON 503 for the API, then returned to primary
+  within seconds of `systemctl start sakinah`.
 - **Backups**: `pg_backup.py` + `sakinah-backup.timer` run daily at 03:30 and
   keep 7 SQLite snapshots in `/home/user/sakinah/backups/`. A manual run on
   the Pi produced 5,825 rows / 796 KB in about 4 s.
