@@ -13,7 +13,20 @@
 
 const PI_ORIGIN = "https://pisakinah.clankerresearch.org";
 const NETLIFY_ORIGIN = "https://guileless-sunflower-493305.netlify.app";
-const PI_TIMEOUT_MS = 2500;
+
+// Page loads fail over quickly; writes, media, and AI need time to finish.
+const PI_STATIC_TIMEOUT_MS = 2500;
+const PI_READ_TIMEOUT_MS = 10000;
+const PI_STREAM_TIMEOUT_MS = 30000;
+const PI_AI_TIMEOUT_MS = 90000;
+
+function piTimeout(url, method) {
+  if (method !== "GET" && method !== "HEAD") return PI_STREAM_TIMEOUT_MS;
+  if (url.pathname.startsWith("/ai/")) return PI_AI_TIMEOUT_MS;
+  if (url.pathname.startsWith("/api/")) return PI_READ_TIMEOUT_MS;
+  if (url.pathname.startsWith("/media/")) return PI_STREAM_TIMEOUT_MS;
+  return PI_STATIC_TIMEOUT_MS;
+}
 
 async function forward(request, origin) {
   const target = new URL(request.url);
@@ -32,12 +45,13 @@ export default {
   async fetch(request) {
     const url = new URL(request.url);
     const isApi = url.pathname.startsWith("/api/") || url.pathname.startsWith("/ai/");
+    const timeoutMs = piTimeout(url, request.method);
 
     try {
       const pi = await Promise.race([
         forward(request, PI_ORIGIN),
         new Promise((_, reject) =>
-          setTimeout(() => reject(new Error("pi timeout")), PI_TIMEOUT_MS)),
+          setTimeout(() => reject(new Error("pi timeout")), timeoutMs)),
       ]);
       if (pi.status < 500 && pi.status !== 530) {
         const out = new Response(pi.body, pi);

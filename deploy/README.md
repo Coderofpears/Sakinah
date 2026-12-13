@@ -4,7 +4,8 @@
 
 - **Public URL: https://sakinah.clankerresearch.org** — Cloudflare Worker
   `sakinah-router` (route `sakinah.clankerresearch.org/*`). It tries the Pi
-  origin first (2.5 s timeout) and passes healthy responses through; when the
+  origin first (2.5 s for pages, longer for API, media, and AI) and passes
+  healthy responses through; when the
   Pi is down it serves the Netlify static SPA
   (`guileless-sunflower-493305.netlify.app`) at the same URL and returns a
   clean JSON 503 for `/api/*` and `/ai/*`. The DNS record stays a proxied
@@ -481,13 +482,14 @@ database reset. The Pi stays online as a full second instance.
   added to the tunnel ingress. Cloudflare's free certificate covers
   first-level subdomains, so use `pisakinah`, not `pi.sakinah`.
 - **Failover**: Cloudflare Worker `sakinah-router` (free plan) on route
-  `sakinah.clankerresearch.org/*` tries the Pi for 2.5 s and passes healthy
-  responses through. If the Pi is down it serves the Netlify SPA at the same
-  URL, answers `/api/*` and `/ai/*` with a JSON 503 (there is no second API
-  host), and redirects to netlify.app only if Netlify itself fails. Worker
-  failures are set to **fail open**, so requests proceed to the Netlify origin
-  underneath the route. The `sakinah` CNAME stays pointed at Netlify. Source:
-  `deploy/cloudflare-worker.js`. Healthy Pi responses are tagged
+  `sakinah.clankerresearch.org/*` tries the Pi first. Page loads use a 2.5 s
+  cutoff, API reads 10 s, and writes, media, and AI up to 30–90 s so a slow
+  post review is never cut off (there is no second API host). If the Pi is
+  down it serves the Netlify SPA at the same URL, answers `/api/*` and `/ai/*`
+  with a JSON 503, and redirects to netlify.app only if Netlify itself fails.
+  Worker failures are set to **fail open**, so requests proceed to the Netlify
+  origin underneath the route. The `sakinah` CNAME stays pointed at Netlify.
+  Source: `deploy/cloudflare-worker.js`. Healthy Pi responses are tagged
   `x-sakinah-node: primary`, fallback responses `x-sakinah-node: fallback`.
   A full reboot test on 2026-12-13 stayed on Netlify while the Pi booted and
   switched back to primary automatically; a controlled stop drill also served
