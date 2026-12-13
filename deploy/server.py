@@ -615,9 +615,13 @@ def main():
         auth.cleanup_expired(con)
     finally:
         con.close()
-    made = seed.seed_all()
-    if made:
-        print("seeded: " + ", ".join(made), flush=True)
+    # The SQLite Pi database seeds itself on first boot. A managed Postgres
+    # database is imported once (and may already hold live content), so never
+    # run the SQLite seed scripts against it.
+    if not db.IS_PG:
+        made = seed.seed_all()
+        if made:
+            print("seeded: " + ", ".join(made), flush=True)
     con = db.connect()
     try:
         salah.ensure(con)

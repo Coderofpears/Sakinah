@@ -2,39 +2,60 @@
 
 ## Live deployment
 
-- **Public URL: https://sakinah.clankerresearch.org** (HTTPS, Cloudflare
-  Universal SSL, HTTP/2).
-- **Current release: Sakinah v4.5.1 - Pi-native** - one self-contained
-  frontend, stdlib Python backend, local SQLite, forum, user-posted shorts with
-  moderated comments, salah reminders published by the **Salah Reminders**
-  account (`@salah`) instead of a pinned card, public search across posts,
-  people, and communities, a Privacy Policy beside the Terms of Service,
-  one-click hackathon judge demo accounts (**Demo Human 1**–**4**) with real
-  posts and shorts, expanded Settings (profile and default audience, password
-  change, session management, JSON data export, password-confirmed delete
-  account), a completely free, waitlisted read-only API (`/api/v1`), and a
-  write-only ingest API (`POST /api/ingest/items`) that lands curated
+- **Public URL: https://sakinah.clankerresearch.org** — Cloudflare Worker
+  `sakinah-router` (route `sakinah.clankerresearch.org/*`). It tries the Pi
+  origin first (2.5 s timeout) and passes healthy responses through; when the
+  Pi is down it serves the Netlify static SPA
+  (`guileless-sunflower-493305.netlify.app`) at the same URL and returns a
+  clean JSON 503 for `/api/*` and `/ai/*`. The DNS record stays a proxied
+  CNAME to Netlify, so even a Worker failure falls back to the static site
+  (route failure mode: fail open).
+- **Pi origin: https://pisakinah.clankerresearch.org** — the Pi-native app
+  (SPA + API) through Cloudflare Tunnel. The Worker uses it as the primary
+  instance; Netlify's own `/api/*`, `/media/*`, and `/ai/*` proxy also points
+  here for direct netlify.app visits. Both hosts share one Supabase database.
+- **Current release: Sakinah v4.5.2** - one self-contained frontend, Python
+  backend, forum, user-posted shorts with moderated comments, salah reminders
+  published by the **Salah Reminders** account (`@salah`) instead of a pinned
+  card, public search across posts, people, and communities, a Privacy Policy
+  beside the Terms of Service, hackathon demo accounts (**Demo Human 1**–**4**)
+  with real posts and shorts, expanded Settings (profile and default audience,
+  password change, session management, JSON data export, password-confirmed
+  delete account), a completely free, waitlisted read-only API (`/api/v1`),
+  and a write-only ingest API (`POST /api/ingest/items`) that lands curated
   scrapes as moderated Curated Feed posts, video embeds, and shorts,
   a prayer-aware feed slowdown, shorts interleaved into the main feed, and
   the **Quran Daily** account (verses + Ramadan/Eid countdowns). The public
   developer API was retired in v4.5.0 (routes 404, page removed). The
-  platform is seeded vast and neutral: 108 communities, 1,150+ posts, 53 member
-  profiles, and 26 shorts (30 live with the judge demos). The product ships
-  **without bots**; separate demo services (their own repository) drive gentle
-  engagement and an occasional LaunchGood fundraising spotlight through the
-  public API.
+  platform is seeded vast and neutral: 108 communities, 1,434 posts, 122
+  profiles, and 86 shorts. The product ships **without bots**; separate demo
+  services (their own repository) drive gentle engagement and an occasional
+  LaunchGood fundraising spotlight through the public API.
 - **App server: Raspberry Pi `PiAgent` (10.0.0.227), port 8080** — Python
-  3.13.5, systemd unit `sakinah.service` (**enabled**, **active**, boot-tested).
+  3.13.5 in `/home/user/sakinah/.venv`, systemd unit `sakinah.service`
+  (**enabled**, **active**, boot-tested).
 - **Tunnel: Cloudflare Tunnel `sakinah`**, ID
   `57d12064-a1f6-477b-b717-70a452120332`, `cloudflared` running as systemd
   service `cloudflared` (enabled, active). Config:
-  `/etc/cloudflared/config.yml` — ingress `sakinah.clankerresearch.org` →
-  `http://localhost:8080`, catch-all 404. Credentials:
+  `/etc/cloudflared/config.yml` — ingress
+  `pisakinah.clankerresearch.org` → `http://127.0.0.1:8080`,
+  `sakinah.clankerresearch.org` → `http://127.0.0.1:8080` (fallback while
+  DNS moves), `internal.clankerresearch.org` → `http://127.0.0.1:8090`,
+  catch-all 404. Credentials:
   `/etc/cloudflared/57d12064-a1f6-477b-b717-70a452120332.json` (root, 600).
-- **DNS zone**: `clankerresearch.org` on Cloudflare. CNAME `sakinah` →
-  `57d12064-a1f6-477b-b717-70a452120332.cfargotunnel.com` (proxied).
-- **Database**: `/home/user/sakinah/data/sakinah.db` — SQLite, WAL mode,
-  created and seeded automatically on first start. No Supabase.
+- **DNS zone**: `clankerresearch.org` on Cloudflare. `sakinah` is a proxied
+  CNAME to `guileless-sunflower-493305.netlify.app`; `pisakinah` is a proxied
+  tunnel CNAME. (`pi.sakinah` is a second-level name that Cloudflare's free
+  certificate does not cover, so the live Pi origin is `pisakinah`.)
+- **Database: Supabase Postgres `Sakinah`** (`tsftbkwvgqswvzbbummx`,
+  us-west-2) through the IPv4 session pooler. 26 public tables; 5,823 rows
+  imported from the final Pi snapshot on 2026-12-13. `SAKINAH_PG_DSN` lives in
+  `/etc/sakinah.env` (root, 600), loaded by
+  `/etc/systemd/system/sakinah.service.d/pg.conf`. SQLite at
+  `/home/user/sakinah/data/sakinah.db` remains the automatic fallback when the
+  DSN is unset, but it is no longer the live store.
+- **Backups**: `sakinah-backup.timer` runs `pg_backup.py` daily at 03:30
+  (±10 min) and keeps 7 SQLite snapshots in `/home/user/sakinah/backups/`.
 - **AI**: OpenRouter `nvidia/nemotron-3.5-lightning:free` (decider), with
   `google/gemma-4-31b-it:free` and
   `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` as fallbacks. Key lives
@@ -44,25 +65,31 @@
 
 ```
 Browser
-  │  HTTPS, same origin only
+  │  HTTPS
   ▼
-Cloudflare edge ──► cloudflared (Pi, systemd)
-                       │  http://localhost:8080
-                       ▼
-                  server.py (Python 3.13 stdlib, ThreadingHTTPServer)
-                    ├── GET /            www/index.html + static assets
-                    ├── POST /api/*      auth + 30 member actions
-                    ├── GET  /api/v1/*   read-only API (hashed keys, pagination)
-                    ├── POST /api/mod/*  5 moderator/admin actions
-                    ├── POST /ai/decide  draft moderation (session required)
-                    ├── GET  /ai/status  public health, never the key
-                    └── no bot workers   the product ships without bots
-                       │
-                       ├── data/sakinah.db   SQLite WAL
-                       └── secrets/openrouter_key.txt
+Cloudflare edge
+  ├── sakinah.clankerresearch.org ──► Worker sakinah-router
+  │                                     ├── Pi healthy ──┐
+  │                                     └── Pi down ──► Netlify static SPA
+  │                                                     (API -> JSON 503)
+  └── pisakinah.clankerresearch.org ──► cloudflared (Pi, systemd) ◄──┘
+                                          │  http://127.0.0.1:8080
+                                          ▼
+                                     server.py (ThreadingHTTPServer)
+                                       ├── GET /            www/index.html
+                                       ├── POST /api/*      auth + member actions
+                                       ├── GET  /api/v1/*   read-only API
+                                       ├── POST /api/mod/*  moderator actions
+                                       ├── POST /ai/decide  draft moderation
+                                       ├── GET  /ai/status  public health
+                                       └── no bot workers
+                                          │
+                                          ├── Supabase Postgres (primary)
+                                          ├── data/sakinah.db (fallback)
+                                          └── secrets/openrouter_key.txt
 ```
 
-### Why not a database server (Supabase included)
+### Why the database is managed, not self-hosted
 
 A self-hosted Supabase stack was evaluated for this deployment and rejected on
 the hardware, not on preference. Measured on `PiAgent` at deploy time:
@@ -81,9 +108,10 @@ single-process, boot-enabled service for a much larger attack and maintenance
 surface on the same box. SQLite in WAL mode already gives the ACID guarantees
 the app needs at this scale, with zero extra services to monitor.
 
-If the platform outgrows the Pi, the migration path is a *managed* database off
-the Pi with the same `db.py` access layer rewritten behind it — not a
-self-hosted stack competing with the app for the last 490 MB of the SD card.
+That path was taken on 2026-12-13: `db.py` grew a thin Postgres adapter and the
+live store moved to managed Supabase, while SQLite stays as the automatic
+fallback. Self-hosting the stack on the Pi is still the wrong call — it would
+compete with the app for RAM and the last few hundred MB of the SD card.
 
 ## Runtime layout on the Pi (`/home/user/sakinah/`)
 
@@ -91,7 +119,8 @@ self-hosted stack competing with the app for the last 490 MB of the SD card.
 server.py                   HTTP server, routing, headers, rate limits
 api.py                      app + moderator actions and authorization
 auth.py                     PBKDF2 password hashing, hashed session tokens
-db.py                       schema, connections, helpers
+db.py                       schema, connections, SQLite/Postgres adapter
+pg_backup.py                nightly Postgres -> SQLite snapshot (timer)
 moderation.py               deterministic detectors, cases, audit
 ai.py                       OpenRouter chain, deadlines, fail-safe
 api_keys.py                 issue / list / revoke /api/v1 keys (CLI)
@@ -101,9 +130,18 @@ seed_vast.py                vast neutral seed: members, communities, posts,
                             shorts, engagement (deterministic ids), no bots
 sakinah.service             systemd unit
 www/index.html              the entire frontend
+.venv/                      Python venv with psycopg (Postgres mode)
 secrets/openrouter_key.txt  chmod 600, never in git
-data/sakinah.db             SQLite (runtime, never in git)
+data/sakinah.db             SQLite (fallback, never in git)
+backups/                    nightly Postgres snapshots (never in git)
 ```
+
+Runtime configuration outside the app directory:
+
+- `/etc/sakinah.env` (root, 600) — `SAKINAH_PG_DSN` for Supabase.
+- `/etc/systemd/system/sakinah.service.d/pg.conf` — loads the env file and
+  runs `/home/user/sakinah/.venv/bin/python server.py`.
+- `/etc/systemd/system/sakinah-backup.{service,timer}` — nightly backup.
 
 `www/` is read-only to the service (`ReadOnlyPaths`). `data/` is writable by
 `user`. The unit sets `UMask=0077`, so the database and any WAL files are
@@ -111,14 +149,19 @@ created owner-only.
 
 ## First-time install / restore
 
-Prerequisite: Python 3.13 with stdlib only — no pip packages.
+Prerequisite: Python 3.13. SQLite fallback mode uses only the standard
+library; Postgres mode needs a venv with `psycopg`.
 
 ```bash
 # on the Pi, as the app user
-mkdir -p /home/user/sakinah/{www,secrets,data}
+mkdir -p /home/user/sakinah/{www,secrets,data,backups}
 
 # upload deploy/*.py, deploy/sakinah.service, deploy/www/index.html
 # into /home/user/sakinah/ (www/index.html into www/)
+
+# Postgres driver (skip for SQLite-only installs)
+python3 -m venv /home/user/sakinah/.venv
+/home/user/sakinah/.venv/bin/pip install "psycopg[binary]"
 
 # write the OpenRouter key (owner-only)
 printf '%s' 'sk-or-v1-...' > /home/user/sakinah/secrets/openrouter_key.txt
@@ -129,6 +172,9 @@ sudo cp /home/user/sakinah/sakinah.service /etc/systemd/system/sakinah.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now sakinah.service
 ```
+
+To use Supabase, add the DSN and the drop-in shown in the migration section
+below. Without them the service runs on SQLite exactly as before.
 
 Then point the Cloudflare Tunnel ingress at `http://localhost:8080` and verify:
 
@@ -391,6 +437,66 @@ keys). `GET /api/ingest/health` is public.
   and limited to active public content.
 - **Errors**: clients get generic `server error` on 500; details go to the
   systemd journal only.
+
+## Supabase + Netlify migration — 2026-12-13
+
+The public site and the shared data layer moved off the SD card without a
+database reset. The Pi stays online as a full second instance.
+
+- **Supabase project**: `Sakinah` (`tsftbkwvgqswvzbbummx`, us-west-2). The
+  supplied UUID/array schema was replaced with the TEXT-based 26-table schema
+  in `supabase-schema.sql`; `scripts/pg_apply_schema.py` is the idempotent
+  applier. The DSN uses the **session pooler** because the direct host is
+  IPv6-only:
+  `postgresql://postgres.tsftbkwvgqswvzbbummx:...@aws-1-us-west-2.pooler.supabase.com:5432/postgres`.
+- **Adapter**: `db.py` keeps the original SQL and translates `?` placeholders,
+  `INSERT OR IGNORE`, and `LIKE` for Postgres. `SAKINAH_PG_DSN` selects
+  Postgres; unset means the original SQLite file, so a broken DSN cannot take
+  the app down permanently.
+- **Pi runtime**: `/etc/sakinah.env` (root, 600) holds the DSN; the drop-in
+  `/etc/systemd/system/sakinah.service.d/pg.conf` loads it and runs
+  `/home/user/sakinah/.venv/bin/python server.py`. The venv contains
+  `psycopg` 3.3.10 (29 MB). `sakinah` and `cloudflared` are enabled and active.
+- **Data import**: the final consistent snapshot
+  (`deploy/data/sakinah-live-final.db`, 1,434 posts / 122 users at 16:59 EST)
+  was imported with `scripts/pg_import.py`: **5,823 rows**, and every table
+  count matches the snapshot (users 122, posts 1,434, likes 2,218, comments
+  392, shorts 86, short_comments 5, bookmarks 383, follows 271,
+  community_members 654, moderation_cases 4, appeals 1, ingest_keys 1).
+- **Netlify**: project `guileless-sunflower-493305`, live at
+  `https://guileless-sunflower-493305.netlify.app` and
+  `https://sakinah.clankerresearch.org` (Cloudflare proxy in front).
+  `netlify-dist/_redirects` proxies `/api/*`, `/media/*`, and `/ai/*` to
+  `https://pisakinah.clankerresearch.org`; everything else is the SPA.
+  Rebuild the upload with
+  `Compress-Archive -Path netlify-dist\* -DestinationPath sakinah-netlify.zip -Force`.
+- **Pi origin**: `https://pisakinah.clankerresearch.org` is a proxied CNAME to
+  the `sakinah` tunnel (`57d12064-a1f6-477b-b717-70a452120332.cfargotunnel.com`),
+  added to the tunnel ingress. Cloudflare's free certificate covers
+  first-level subdomains, so use `pisakinah`, not `pi.sakinah`.
+- **Failover**: Cloudflare Worker `sakinah-router` (free plan) on route
+  `sakinah.clankerresearch.org/*` tries the Pi for 2.5 s and passes healthy
+  responses through. If the Pi is down it serves the Netlify SPA at the same
+  URL, answers `/api/*` and `/ai/*` with a JSON 503 (there is no second API
+  host), and redirects to netlify.app only if Netlify itself fails. Worker
+  failures are set to **fail open**, so requests proceed to the Netlify origin
+  underneath the route. The `sakinah` CNAME stays pointed at Netlify.
+- **Backups**: `pg_backup.py` + `sakinah-backup.timer` run daily at 03:30 and
+  keep 7 SQLite snapshots in `/home/user/sakinah/backups/`. A manual run on
+  the Pi produced 5,825 rows / 796 KB in about 4 s.
+- **Verification**: local Postgres smoke on port 8099 passed feed, moderator
+  login, `/api/me`, `/api/mod/queue`, and `/api/mod/apirequests`; the live
+  Pi feed served Supabase rows after the restart; the public site returns 200
+  through Netlify (`x-nf-request-id` present) and the public API proxy returns
+  the ingest health JSON and real feed pages. The SQLite regression suites
+  (`_test_seed.py`, `_test_api.py`, `_test_http.py`) still pass.
+- **Caveats**: Supabase's dashboard still reports the project as "Unhealthy"
+  even though SQL and the pooler work; monitor it. Netlify shows
+  "Waiting on DNS propagation" for its Let's Encrypt certificate while the
+  CNAME is proxied by Cloudflare — visitors use Cloudflare's certificate and
+  the site is up, but switching the record to DNS-only later would let
+  Netlify issue its own cert. The Pi root card is 90 % used (679 MB free);
+  keep media off it.
 
 ## Verification record — 2026-12-08 (EST) / 2026-12-09 (UTC), v3.0.0
 

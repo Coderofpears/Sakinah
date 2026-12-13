@@ -20,6 +20,15 @@ __pycache__/
 # local QA screenshots
 *.png
 
+# generated deploy bundles and one-off media jobs
+netlify-dist/
+sakinah-netlify.zip
+supabase-schema.b64
+gen/
+genvid/
+deploy/pg-smoke.*
+deploy/pgcookies.txt
+
 # OS noise
 .DS_Store
 Thumbs.db

@@ -1343,7 +1343,7 @@ def act_person(con, body, user_id):
     if not username:
         return _err("username required")
     row = con.execute(
-        "SELECT * FROM profiles WHERE username = ? COLLATE NOCASE",
+        "SELECT * FROM profiles WHERE LOWER(username) = LOWER(?)",
         (username,)).fetchone()
     if not row:
         return _err("Profile not found", 404)
@@ -1831,14 +1831,14 @@ def ensure_ingest_account(con):
         return INGEST_ACCOUNT_ID
     created = now_iso()
     con.execute(
-        "INSERT OR IGNORE INTO users (id, email, password_hash, created_at) "
-        "VALUES (?,?,?,?)",
+        "INSERT INTO users (id, email, password_hash, created_at) "
+        "VALUES (?,?,?,?) ON CONFLICT DO NOTHING",
         (INGEST_ACCOUNT_ID, "curated@sakinah.invalid",
          "!service-account-no-login!", created))
     con.execute(
-        "INSERT OR IGNORE INTO profiles (id, username, display_name, bio, "
+        "INSERT INTO profiles (id, username, display_name, bio, "
         "interests, avatar_color, default_audience, role, is_bot, created_at) "
-        "VALUES (?,?,?,?,?,?,?,?,0,?)",
+        "VALUES (?,?,?,?,?,?,?,?,0,?) ON CONFLICT DO NOTHING",
         (INGEST_ACCOUNT_ID, INGEST_USERNAME, "Curated Feed",
          "Useful public posts and videos collected from across the web, "
          "attributed to their original authors and moderated like "
@@ -1954,8 +1954,9 @@ def ingest_items(con, body, key_row=None):
             mod.record_audit(con, case_id, "ingest", "scan_" + decision, detail)
         if ext:
             con.execute(
-                "INSERT OR IGNORE INTO ingest_items (external_id, "
-                "origin_platform, kind, ref_id, created_at) VALUES (?,?,?,?,?)",
+                "INSERT INTO ingest_items (external_id, "
+                "origin_platform, kind, ref_id, created_at) VALUES (?,?,?,?,?) "
+                "ON CONFLICT DO NOTHING",
                 (ext, platform, kind, ref_id, now_iso()))
         if state == "active":
             accepted += 1

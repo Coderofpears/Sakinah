@@ -14,6 +14,7 @@ Conventions:
 
 import json
 import os
+import re
 import sqlite3
 import threading
 import uuid
@@ -23,7 +24,132 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("SAKINAH_DATA_DIR", os.path.join(HERE, "data"))
 DB_PATH = os.environ.get("SAKINAH_DB", os.path.join(DATA_DIR, "sakinah.db"))
 
+# Optional managed Postgres backend (Supabase). When SAKINAH_PG_DSN is set
+# every connection goes to Postgres; otherwise the Pi-local SQLite file is
+# used exactly as before. Both backends share the same SQL, with a thin
+# translation layer below for SQLite's "?" placeholders and a few idioms.
+PG_DSN = (os.environ.get("SAKINAH_PG_DSN") or "").strip()
+IS_PG = bool(PG_DSN)
+
 _lock = threading.Lock()
+
+
+class PgRow(dict):
+    """dict row that also supports SQLite-style integer indexing."""
+
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return list(self.values())[key]
+        return super().__getitem__(key)
+
+
+def _pg_sql(sql):
+    """Translate the small SQLite dialect used by Sakinah to Postgres.
+
+    * "?" placeholders become "%s"
+    * literal percent signs are escaped for the driver
+    * LIKE becomes ILIKE so searches stay case-insensitive
+    """
+    converted = bool(re.search(r"\bINSERT\s+OR\s+IGNORE\s+INTO\b", sql, flags=re.I))
+    sql = re.sub(r"\bINSERT\s+OR\s+IGNORE\s+INTO\b", "INSERT INTO", sql,
+                 flags=re.I)
+    ignore = bool(re.search(r"\bON\s+CONFLICT\b", sql, flags=re.I))
+
+    out = []
+    quote = None
+    i = 0
+    while i < len(sql):
+        ch = sql[i]
+        if quote:
+            if ch == quote:
+                if i + 1 < len(sql) and sql[i + 1] == quote:
+                    out.append(ch)
+                    i += 1
+                else:
+                    quote = None
+            if ch == "%":
+                out.append("%%")
+            else:
+                out.append(ch)
+            i += 1
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            out.append(ch)
+        elif ch == "?":
+            out.append("%s")
+        elif ch == "%":
+            out.append("%%")
+        else:
+            out.append(ch)
+        i += 1
+    result = re.sub(r"\bLIKE\b", "ILIKE", "".join(out))
+    if converted and not ignore:
+        result = result.rstrip().rstrip(";") + " ON CONFLICT DO NOTHING"
+    return result
+
+
+class PgCursor:
+    def __init__(self, cur):
+        self._cur = cur
+
+    def execute(self, sql, params=()):
+        return self._cur.execute(_pg_sql(sql), params)
+
+    def executemany(self, sql, seq):
+        return self._cur.executemany(_pg_sql(sql), seq)
+
+    def fetchone(self):
+        return self._cur.fetchone()
+
+    def fetchall(self):
+        return self._cur.fetchall()
+
+    def fetchmany(self, size=None):
+        return self._cur.fetchmany(size) if size is not None else self._cur.fetchmany()
+
+    def close(self):
+        return self._cur.close()
+
+    def __iter__(self):
+        return iter(self._cur)
+
+    def __getattr__(self, name):
+        return getattr(self._cur, name)
+
+
+class PgConnection:
+    def __init__(self, con):
+        self._con = con
+
+    def execute(self, sql, params=()):
+        return PgCursor(self._con.execute(_pg_sql(sql), params))
+
+    def executemany(self, sql, seq):
+        return PgCursor(self._con.executemany(_pg_sql(sql), seq))
+
+    def executescript(self, script):
+        # CREATE statements only; strip comments and split on semicolons.
+        clean = re.sub(r"/\*.*?\*/", "", script, flags=re.S)
+        for stmt in clean.split(";"):
+            stmt = stmt.strip()
+            if stmt:
+                self._con.execute(stmt)
+
+    def cursor(self):
+        return PgCursor(self._con.cursor())
+
+    def commit(self):
+        return self._con.commit()
+
+    def rollback(self):
+        return self._con.rollback()
+
+    def close(self):
+        return self._con.close()
+
+    def __getattr__(self, name):
+        return getattr(self._con, name)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -318,7 +444,23 @@ def new_id():
 
 
 def connect():
-    """One connection per call; SQLite handles concurrency with WAL."""
+    """One connection per call.
+
+    With SAKINAH_PG_DSN set this is a Supabase Postgres connection; otherwise
+    it is the original Pi-local SQLite database with WAL enabled.
+    """
+    if IS_PG:
+        import psycopg
+        from psycopg.rows import class_row
+
+        con = psycopg.connect(
+            PG_DSN,
+            connect_timeout=15,
+            row_factory=class_row(PgRow),
+            prepare_threshold=None,
+        )
+        return PgConnection(con)
+
     os.makedirs(os.path.dirname(DB_PATH) or ".", exist_ok=True)
     con = sqlite3.connect(DB_PATH, timeout=15)
     con.row_factory = sqlite3.Row
@@ -332,6 +474,11 @@ def connect():
 
 
 def _columns(con, table):
+    if IS_PG:
+        return {r["column_name"] for r in con.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema = 'public' AND table_name = ?",
+            (table,)).fetchall()}
     return {r["name"] for r in con.execute("PRAGMA table_info(%s)" % table).fetchall()}
 
 
