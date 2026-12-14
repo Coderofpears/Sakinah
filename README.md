@@ -65,7 +65,8 @@ Live data: Supabase Postgres, shared by both public surfaces (SQLite snapshot fa
   Function.
 - **App server**: Raspberry Pi `PiAgent` (10.0.0.227), port 8080, systemd
   services `sakinah` and `cloudflared`, both **enabled at boot** and
-  reboot-tested. It now serves the static app and media only.
+  reboot-tested. A one-minute readiness watchdog restarts the tunnel after a
+  stale Wi-Fi connection. It now serves the static app and media only.
 - **API**: Supabase Edge Function `sakinah-api` (Deno) speaking to Postgres
   directly through `npm:postgres`; `verify_jwt` is off and the function keeps
   the app's own bearer-token auth.

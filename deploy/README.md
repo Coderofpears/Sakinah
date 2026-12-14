@@ -505,6 +505,16 @@ database reset. The Pi stays online as a full second instance.
   `deploy/cloudflare-worker.js`. Verified on 2026-12-13: the main domain and
   the direct netlify.app host both return feed/communities/AI data from
   Supabase while pages stay `x-sakinah-node: primary` from the Pi.
+- **Pi resilience**: Wi-Fi powersave is off and NetworkManager retries the
+  connection forever; `sakinah` and `cloudflared` are enabled at boot with
+  `Restart=always`. cloudflared exposes `http://127.0.0.1:20241/ready`
+  (`metrics:` in `/etc/cloudflared/config.yml`), and
+  `sakinah-tunnel-watchdog.timer` checks it every minute. Two consecutive
+  non-ready checks restart `cloudflared`, which clears the stale-QUIC state
+  left by a Wi-Fi drop. The unit and `/usr/local/bin/sakinah-tunnel-watchdog`
+  are enabled on the Pi. Tested on 2026-12-13 by stopping the tunnel: the
+  main page served Netlify, and the watchdog restored the tunnel and
+  `x-sakinah-node: primary` without intervention.
 - **Backups**: `pg_backup.py` + `sakinah-backup.timer` run daily at 03:30 and
   keep 7 SQLite snapshots in `/home/user/sakinah/backups/`. A manual run on
   the Pi produced 5,825 rows / 796 KB in about 4 s.
@@ -1081,8 +1091,12 @@ and is not part of the seeded demo humans.
 
 ## Troubleshooting
 
-- **502/1033 from Cloudflare** — `systemctl is-active cloudflared`; check
-  `/etc/cloudflared/config.yml` ingress and the tunnel credentials file.
+- **502/1033 from Cloudflare** — `systemctl is-active cloudflared`; `curl -i
+  http://127.0.0.1:20241/ready` should be 200. If it is down, check
+  `systemctl list-timers sakinah-tunnel-watchdog.timer` and
+  `journalctl -u cloudflared -n 100`; a manual `systemctl restart cloudflared`
+  is the fallback. Check `/etc/cloudflared/config.yml` ingress and the tunnel
+  credentials file if it keeps failing.
 - **Site loads but API 500** — `journalctl -u sakinah -n 100`; the browser
   intentionally receives only `server error`.
 - **AI always degraded** — the live function reads the Supabase secret
