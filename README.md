@@ -74,7 +74,9 @@ Live data: Supabase Postgres, shared by both public surfaces (SQLite snapshot fa
   Function and the Pi both read and write the same live database; the Pi falls
   back to a local SQLite snapshot only when the DSN is unset.
 - **Auth**: Encrypted Login Systems.
-- **AI**: In The actual product, we use our in-house classifiers and systems. We have placed similar systems into the open source release.
+- AI: Free openrouter models
+
+
 ## Demo For Hackathon
 Bots have been made using our closed-source models (not in this repo) for the purpose of making the Demo for the BuildGood hackathon. The demo service itself is separate (`Sakinah-Bots`) and drives the public app API as ordinary accounts; no bot code ships in this repository. The production product's in-house models and systems remain closed-source.
 
