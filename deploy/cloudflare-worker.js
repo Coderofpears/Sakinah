@@ -1,11 +1,11 @@
 // Cloudflare Worker: sakinah-router
 // Route: sakinah.clankerresearch.org/*
 //
-// Tries the Pi first and passes healthy responses through. When the Pi is
-// unreachable or returns a server error, non-API paths are served from the
-// Netlify static SPA and API paths get a clean JSON 503. The DNS record under
-// the route stays a proxied CNAME to Netlify, so the route's failure mode is
-// set to "fail open" (a Worker failure still reaches the static site).
+// API and AI requests go straight to the Supabase Edge Function, so they do
+// not depend on the Pi being online. Page and media requests still try the Pi
+// first and fall back to Netlify's static copy. The route's failure mode stays
+// "fail open": if the Worker itself fails, the request reaches Netlify, whose
+// _redirects send /api/* and /ai/* to the same Supabase function.
 //
 // Deploy: Cloudflare dashboard -> Workers & Pages -> sakinah-router ->
 // Edit code, replace the contents with this file, Deploy. Keep the route
@@ -13,22 +13,31 @@
 
 const PI_ORIGIN = "https://pisakinah.clankerresearch.org";
 const NETLIFY_ORIGIN = "https://guileless-sunflower-493305.netlify.app";
+const API_ORIGIN =
+  "https://tsftbkwvgqswvzbbummx.supabase.co/functions/v1/sakinah-api";
 
-// Page loads fail over quickly; writes, media, and AI need time to finish.
+// Page loads fail over quickly; media needs time to stream.
 const PI_STATIC_TIMEOUT_MS = 2500;
-const PI_READ_TIMEOUT_MS = 10000;
 const PI_STREAM_TIMEOUT_MS = 30000;
-const PI_AI_TIMEOUT_MS = 90000;
 
-function piTimeout(url, method) {
+// The Edge Function answers reads in about a second. AI reviews may take up
+// to 90 seconds, and writes wait on the same pool, so allow the full window.
+const API_TIMEOUT_MS = 90000;
+
+function isApiPath(pathname) {
+  return pathname === "/api" ||
+    pathname.startsWith("/api/") ||
+    pathname === "/ai" ||
+    pathname.startsWith("/ai/");
+}
+
+function mediaTimeout(pathname, method) {
   if (method !== "GET" && method !== "HEAD") return PI_STREAM_TIMEOUT_MS;
-  if (url.pathname.startsWith("/ai/")) return PI_AI_TIMEOUT_MS;
-  if (url.pathname.startsWith("/api/")) return PI_READ_TIMEOUT_MS;
-  if (url.pathname.startsWith("/media/")) return PI_STREAM_TIMEOUT_MS;
+  if (pathname.startsWith("/media/")) return PI_STREAM_TIMEOUT_MS;
   return PI_STATIC_TIMEOUT_MS;
 }
 
-async function forward(request, origin) {
+async function forward(request, origin, timeoutMs = 0) {
   const target = new URL(request.url);
   const init = {
     method: request.method,
@@ -38,21 +47,55 @@ async function forward(request, origin) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     init.body = request.body;
   }
+  if (timeoutMs > 0) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    init.signal = controller.signal;
+    try {
+      return await fetch(origin + target.pathname + target.search, init);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   return fetch(origin + target.pathname + target.search, init);
+}
+
+function apiUnavailable() {
+  return new Response(
+    JSON.stringify({
+      error: "Sakinah is briefly unavailable. Please try again in a moment.",
+      retry_after: 15,
+    }),
+    {
+      status: 503,
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "retry-after": "15",
+        "x-sakinah-node": "supabase",
+      },
+    },
+  );
 }
 
 export default {
   async fetch(request) {
     const url = new URL(request.url);
-    const isApi = url.pathname.startsWith("/api/") || url.pathname.startsWith("/ai/");
-    const timeoutMs = piTimeout(url, request.method);
 
+    if (isApiPath(url.pathname)) {
+      try {
+        const api = await forward(request, API_ORIGIN, API_TIMEOUT_MS);
+        const out = new Response(api.body, api);
+        out.headers.set("x-sakinah-node", "supabase");
+        return out;
+      } catch (err) {
+        return apiUnavailable();
+      }
+    }
+
+    const timeoutMs = mediaTimeout(url.pathname, request.method);
     try {
-      const pi = await Promise.race([
-        forward(request, PI_ORIGIN),
-        new Promise((_, reject) =>
-          setTimeout(() => reject(new Error("pi timeout")), timeoutMs)),
-      ]);
+      const pi = await forward(request, PI_ORIGIN, timeoutMs);
       if (pi.status < 500 && pi.status !== 530) {
         const out = new Response(pi.body, pi);
         out.headers.set("x-sakinah-node", "primary");
@@ -60,24 +103,6 @@ export default {
       }
     } catch (err) {
       // Fall through to the Netlify static site.
-    }
-
-    if (isApi) {
-      return new Response(
-        JSON.stringify({
-          error: "Sakinah is briefly unavailable. Please try again in a moment.",
-          retry_after: 30,
-        }),
-        {
-          status: 503,
-          headers: {
-            "content-type": "application/json; charset=utf-8",
-            "cache-control": "no-store",
-            "retry-after": "30",
-            "x-sakinah-node": "fallback",
-          },
-        },
-      );
     }
 
     try {

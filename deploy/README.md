@@ -1,22 +1,28 @@
-# Sakinah — Deployment Runbook (Pi-native)
+# Sakinah — Deployment Runbook (Supabase API + Pi-first pages)
 
 ## Live deployment
 
 - **Public URL: https://sakinah.clankerresearch.org** — Cloudflare Worker
-  `sakinah-router` (route `sakinah.clankerresearch.org/*`). It tries the Pi
-  origin first (2.5 s for pages, longer for API, media, and AI) and passes
-  healthy responses through; when the
-  Pi is down it serves the Netlify static SPA
-  (`guileless-sunflower-493305.netlify.app`) at the same URL and returns a
-  clean JSON 503 for `/api/*` and `/ai/*`. The DNS record stays a proxied
-  CNAME to Netlify, so even a Worker failure falls back to the static site
-  (route failure mode: fail open). Worker source lives at
-  `deploy/cloudflare-worker.js`; Pi responses carry `x-sakinah-node: primary`
-  and Netlify responses `x-sakinah-node: fallback`.
-- **Pi origin: https://pisakinah.clankerresearch.org** — the Pi-native app
-  (SPA + API) through Cloudflare Tunnel. The Worker uses it as the primary
-  instance; Netlify's own `/api/*`, `/media/*`, and `/ai/*` proxy also points
-  here for direct netlify.app visits. Both hosts share one Supabase database.
+  `sakinah-router` (route `sakinah.clankerresearch.org/*`). API and AI traffic
+  goes directly to the Supabase Edge Function `sakinah-api`, so it does not
+  depend on the Pi. Page and media requests try the Pi origin first (2.5 s for
+  pages, 30 s for media) and pass healthy responses through; when the Pi is
+  down they are served from the Netlify static SPA
+  (`guileless-sunflower-493305.netlify.app`) at the same URL. The DNS record
+  stays a proxied CNAME to Netlify, so even a Worker failure falls back to the
+  static site (route failure mode: fail open), and Netlify's `_redirects` send
+  `/api/*` and `/ai/*` to the same Edge Function. Worker source lives at
+  `deploy/cloudflare-worker.js`; API responses carry
+  `x-sakinah-node: supabase`, Pi responses `x-sakinah-node: primary`, and
+  Netlify responses `x-sakinah-node: fallback`.
+- **Pi origin: https://pisakinah.clankerresearch.org** — the Raspberry Pi app
+  through Cloudflare Tunnel, now used for pages and `/media/*` only. The
+  Edge Function and the Pi share one Supabase database.
+- **API: https://tsftbkwvgqswvzbbummx.supabase.co/functions/v1/sakinah-api** —
+  Deno Edge Function with the Python action set ported 1:1, custom
+  PBKDF2/session auth, ingest, moderation, Salah, AI, and CORS. Sources live in
+  `supabase/functions/sakinah-api/` (`index.ts`, `actions.ts`, `feed.ts`,
+  `moderation.ts`, `salah.ts`, `ai.ts`, `util.ts`).
 - **Current release: Sakinah v4.5.2** - one self-contained frontend, Python
   backend, forum, user-posted shorts with moderated comments, salah reminders
   published by the **Salah Reminders** account (`@salah`) instead of a pinned
@@ -76,20 +82,20 @@ Browser
   ▼
 Cloudflare edge
   ├── sakinah.clankerresearch.org ──► Worker sakinah-router
+  │                                     ├── /api/*, /ai/* ──► Edge Function sakinah-api
+  │                                     │                      └── Supabase Postgres
   │                                     ├── Pi healthy ──┐
   │                                     └── Pi down ──► Netlify static SPA
-  │                                                     (API -> JSON 503)
+  │                                                     (_redirects: API → Edge Function)
   └── pisakinah.clankerresearch.org ──► cloudflared (Pi, systemd) ◄──┘
                                           │  http://127.0.0.1:8080
                                           ▼
                                      server.py (ThreadingHTTPServer)
                                        ├── GET /            www/index.html
-                                       ├── POST /api/*      auth + member actions
-                                       ├── GET  /api/v1/*   read-only API
-                                       ├── POST /api/mod/*  moderator actions
+                                       ├── GET /media/*     uploaded media
+                                       ├── POST /api/*      legacy local fallback API
                                        ├── POST /ai/decide  draft moderation
-                                       ├── GET  /ai/status  public health
-                                       └── no bot workers
+                                       └── GET  /ai/status  public health
                                           │
                                           ├── Supabase Postgres (primary)
                                           ├── data/sakinah.db (fallback)
@@ -473,37 +479,40 @@ database reset. The Pi stays online as a full second instance.
 - **Netlify**: project `guileless-sunflower-493305`, live at
   `https://guileless-sunflower-493305.netlify.app` and
   `https://sakinah.clankerresearch.org` (Cloudflare proxy in front).
-  `netlify-dist/_redirects` proxies `/api/*`, `/media/*`, and `/ai/*` to
-  `https://pisakinah.clankerresearch.org`; everything else is the SPA.
-  Rebuild the upload with
+  `netlify-dist/_redirects` sends `/api/*` and `/ai/*` to
+  `https://tsftbkwvgqswvzbbummx.supabase.co/functions/v1/sakinah-api` and
+  proxies `/media/*` to `https://pisakinah.clankerresearch.org`; everything
+  else is the SPA. Rebuild the upload with
   `Compress-Archive -Path netlify-dist\* -DestinationPath sakinah-netlify.zip -Force`.
 - **Pi origin**: `https://pisakinah.clankerresearch.org` is a proxied CNAME to
   the `sakinah` tunnel (`57d12064-a1f6-477b-b717-70a452120332.cfargotunnel.com`),
   added to the tunnel ingress. Cloudflare's free certificate covers
   first-level subdomains, so use `pisakinah`, not `pi.sakinah`.
 - **Failover**: Cloudflare Worker `sakinah-router` (free plan) on route
-  `sakinah.clankerresearch.org/*` tries the Pi first. Page loads use a 2.5 s
-  cutoff, API reads 10 s, and writes, media, and AI up to 30–90 s so a slow
-  post review is never cut off (there is no second API host). If the Pi is
-  down it serves the Netlify SPA at the same URL, answers `/api/*` and `/ai/*`
-  with a JSON 503, and redirects to netlify.app only if Netlify itself fails.
-  Worker failures are set to **fail open**, so requests proceed to the Netlify
-  origin underneath the route. The `sakinah` CNAME stays pointed at Netlify.
-  Source: `deploy/cloudflare-worker.js`. Healthy Pi responses are tagged
-  `x-sakinah-node: primary`, fallback responses `x-sakinah-node: fallback`.
-  A full reboot test on 2026-12-13 stayed on Netlify while the Pi booted and
-  switched back to primary automatically; a controlled stop drill also served
-  the Netlify shell with a JSON 503 for the API, then returned to primary
-  within seconds of `systemctl start sakinah`.
+  `sakinah.clankerresearch.org/*`. API and AI requests go straight to the
+  Supabase Edge Function with a 90 s ceiling (covers slow AI review and pooled
+  writes); a failure returns a clean JSON 503 tagged
+  `x-sakinah-node: supabase` instead of silently hitting the Pi. Pages use a
+  2.5 s cutoff and media 30 s against the Pi; if the Pi is down the Worker
+  serves the Netlify SPA, and redirects to netlify.app only if Netlify itself
+  fails. Worker failures are set to **fail open**, so requests proceed to the
+  Netlify origin underneath the route, where `_redirects` still point the API
+  at Supabase. The `sakinah` CNAME stays pointed at Netlify. Source:
+  `deploy/cloudflare-worker.js`. Verified on 2026-12-13: the main domain and
+  the direct netlify.app host both return feed/communities/AI data from
+  Supabase while pages stay `x-sakinah-node: primary` from the Pi.
 - **Backups**: `pg_backup.py` + `sakinah-backup.timer` run daily at 03:30 and
   keep 7 SQLite snapshots in `/home/user/sakinah/backups/`. A manual run on
   the Pi produced 5,825 rows / 796 KB in about 4 s.
-- **Verification**: local Postgres smoke on port 8099 passed feed, moderator
-  login, `/api/me`, `/api/mod/queue`, and `/api/mod/apirequests`; the live
-  Pi feed served Supabase rows after the restart; the public site returns 200
-  through Netlify (`x-nf-request-id` present) and the public API proxy returns
-  the ingest health JSON and real feed pages. The SQLite regression suites
-  (`_test_seed.py`, `_test_api.py`, `_test_http.py`) still pass.
+- **Verification**: read-only parity against the Pi is exact (parsed JSON) for
+  feed, forum, thread, comments, communities, community, knowledge, events,
+  shorts, search, person, and the Salah payload. Write tests with throwaway
+  accounts passed signup through delete-account, plus moderator inbox, reply,
+  and audit denial; all test rows were removed afterwards. The main domain and
+  direct netlify.app host return feed, communities, and AI status from the Edge
+  Function (`x-sakinah-node: supabase`) while pages stay Pi-first
+  (`x-sakinah-node: primary`). The SQLite regression suites (`_test_seed.py`,
+  `_test_api.py`, `_test_http.py`) still pass.
 - **Caveats**: Supabase's dashboard still reports the project as "Unhealthy"
   even though SQL and the pooler work; monitor it. Netlify shows
   "Waiting on DNS propagation" for its Let's Encrypt certificate while the
