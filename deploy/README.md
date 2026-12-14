@@ -71,8 +71,12 @@
   (±10 min) and keeps 7 SQLite snapshots in `/home/user/sakinah/backups/`.
 - **AI**: OpenRouter `nvidia/nemotron-3.5-lightning:free` (decider), with
   `google/gemma-4-31b-it:free` and
-  `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` as fallbacks. Key lives
-  only on the Pi at `/home/user/sakinah/secrets/openrouter_key.txt` (chmod 600).
+  `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` as fallbacks. The live
+  key is the Supabase Edge Function secret `OPENROUTER_API_KEY` (Dashboard →
+  Edge Functions → Secrets); the Pi keeps a copy at
+  `/home/user/sakinah/secrets/openrouter_key.txt` (chmod 600) for its local
+  fallback server. `/ai/status` reports `key_configured: true` on both public
+  hosts.
 
 ## Architecture
 
@@ -1081,9 +1085,11 @@ and is not part of the seeded demo humans.
   `/etc/cloudflared/config.yml` ingress and the tunnel credentials file.
 - **Site loads but API 500** — `journalctl -u sakinah -n 100`; the browser
   intentionally receives only `server error`.
-- **AI always degraded** — check `secrets/openrouter_key.txt` (600, no
-  trailing newline is fine), restart the service, then `curl /ai/status` for
-  `key_configured`.
+- **AI always degraded** — the live function reads the Supabase secret
+  `OPENROUTER_API_KEY`; re-save it in Dashboard → Edge Functions → Secrets,
+  then recheck `curl /ai/status` for `key_configured` on both hosts. The Pi
+  fallback server still reads `secrets/openrouter_key.txt` (600, no trailing
+  newline is fine) and needs a restart after a key change.
 - **Disk full** — `df -h /`; the Pi has ~490 MB free. The DB is ~1 MB plus WAL
   and the `*.pre-wipe-*` / `*.pre-v31-*` backups; rotate/remove old backups if
   needed.
