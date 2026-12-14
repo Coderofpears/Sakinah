@@ -1112,3 +1112,43 @@ and is not part of the seeded demo humans.
 - **Seeded content missing** — the vast seed (communities, members, posts,
   shorts, engagement) is idempotent and backfills on restart. Use the
   wipe/reset procedure only if you want to rebuild the content from scratch.
+
+## Onboarding and free-mixing defaults (2026-12-13)
+
+New and existing members are asked for **age** and **sex** once, before the app
+opens. Age is required and must be 18+; sex is one of `male` or `female`. Both
+fields live in `profiles` (`sex`, `age`, `mixed_ok`) and are returned only to
+the signed-in owner through `/api/me` and `/api/profile-update`; they are not
+part of the public author payload.
+
+The onboarding is intentionally small:
+
+- New posts default to **connections** rather than public.
+- New direct messages between a brother and sister are **off** unless both
+  people set `mixed_ok: true` in Settings.
+- Existing conversations continue to work; the check applies when a new
+  conversation is created.
+- The four judge/demo accounts (`Demo Human 1` through `Demo Human 4`) have no
+  sex or age seeded, so they see onboarding before entering the demo.
+
+These are defaults, not enforcement of intention. The API returns a 403 with a
+plain explanation when a mixed-gender DM is attempted without both opt-ins.
+
+### Demo conversation corpus
+
+`demo-threads.jsonl` holds 26 locally generated discussion threads from
+Ollama `qwen2.5:0.5b` (120 attempts; 26 parsed into clean alternating replies).
+`scripts/seed_demo.py` turns each thread into one public post plus its replies
+and seeds six same-sex demo-account conversations. It is idempotent by
+deterministic ID. Regenerate with:
+
+```powershell
+ollama pull qwen2.5:0.5b
+python scripts/gen_demo_threads.py 120
+$env:PGDSN = "<session-pooler-dsn>"
+python scripts/seed_demo.py
+```
+
+The feed renders a small safe subset of Markdown in posts, comments, and
+messages: headings (`##`), bold, italics, inline code, blockquotes, bullet
+lists, and links. HTML is escaped before formatting.

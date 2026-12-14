@@ -183,6 +183,11 @@ button.rail-profile:hover{background:var(--soft-2)}
 .post-state{flex:none}
 .post-text{margin-top:10px;font-size:15px;line-height:1.62;white-space:pre-wrap;overflow-wrap:anywhere;color:#21382b}
 .post-text a{color:var(--green-2);text-decoration:underline;text-underline-offset:2px}
+.post-text h3,.post-text h4{font-family:var(--serif);color:var(--green);margin:12px 0 4px;font-size:17px;line-height:1.3}
+.post-text ul{margin:6px 0 8px;padding-left:22px}
+.post-text li{margin:2px 0}
+.post-text blockquote{margin:8px 0;padding:2px 0 2px 12px;border-left:3px solid var(--green);color:var(--muted)}
+.post-text code,.bubble code{background:#eef4ef;border-radius:5px;padding:1px 5px;font-size:.92em}
 .post.fundraiser{border-color:#eadfbe;background:linear-gradient(160deg,#fffdf7,#fff 60%)}
 .post.fundraiser .post-text{font-size:14.5px}
 .post .note{margin-top:9px}
@@ -339,6 +344,18 @@ button.rail-profile:hover{background:var(--soft-2)}
 @keyframes pop{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
 .modal-close{position:absolute;top:12px;right:12px;width:38px;height:38px;border:0;border-radius:50%;background:var(--bg);display:flex;align-items:center;justify-content:center;color:var(--muted)}
 .modal-close:hover{background:var(--soft)}
+#onb .modal-card{max-width:520px}
+#onb h2{font-family:var(--serif);font-size:26px;letter-spacing:-.4px;color:var(--green);margin-bottom:6px}
+#onb .auth-note{font-size:13px;color:var(--muted);line-height:1.6}
+.onb-opts{display:flex;gap:9px;margin-top:4px}
+.onb-opt{flex:1;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;font:inherit;font-size:14px;cursor:pointer;color:var(--ink)}
+.onb-opt.on{border-color:var(--green);background:#eef6f0;color:var(--green);font-weight:700}
+.onb-check{display:flex;gap:10px;align-items:flex-start;margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:13px;font-size:13.5px;line-height:1.45;cursor:pointer}
+.onb-check input{margin-top:3px;width:17px;height:17px;accent-color:var(--green);flex:none}
+.onb-check b{display:block;margin-bottom:2px}
+.onb-foot{display:flex;gap:9px;margin-top:20px;align-items:center}
+.onb-foot .spacer{flex:1}
+.onb-step{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:4px}
 .auth-brand{display:flex;align-items:center;gap:9px;margin-bottom:15px}
 .auth-brand .logo{width:42px;height:42px}
 #auth h2{font-family:var(--serif);font-size:25px;letter-spacing:-.4px;color:var(--green)}
@@ -566,6 +583,13 @@ button.rail-profile:hover{background:var(--soft-2)}
   </div>
 </div>
 
+<div id="onb" class="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="onb-title">
+    <div class="auth-brand"><svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg><span class="brand-word">Sakinah</span></div>
+    <div id="onb-body"></div>
+  </div>
+</div>
+
 <div id="boot"><svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg><span>Opening Sakinah…</span></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -601,6 +625,33 @@ let S = {
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const linkify = s => esc(s).replace(/\bhttps?:\/\/[^\s<]+/gi, url => '<a href="' + url + '" target="_blank" rel="noopener noreferrer nofollow">' + url + "</a>");
+function md(s) {
+  let h = esc(String(s == null ? "" : s));
+  h = h.replace(/^### (.+)$/gm, "<h4>$1</h4>")
+       .replace(/^## (.+)$/gm, "<h3>$1</h3>")
+       .replace(/^&gt; (.+)$/gm, "<blockquote>$1</blockquote>")
+       .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+       .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
+       .replace(/`([^`\n]+)`/g, "<code>$1</code>");
+  const lines = h.split("\n");
+  const out = [];
+  let list = null;
+  for (const line of lines) {
+    const m = line.match(/^\s*[-*] (.+)$/);
+    if (m) {
+      if (!list) { list = "ul"; out.push("<ul>"); }
+      out.push("<li>" + m[1] + "</li>");
+      continue;
+    }
+    if (list) { out.push("</ul>"); list = null; }
+    out.push(line);
+  }
+  if (list) out.push("</ul>");
+  return out.join("\n").replace(/\n/g, "<br>")
+    .replace(/<br>(<h[34]|<ul>|<\/ul>|<blockquote>)/g, "$1")
+    .replace(/(<\/h[34]>|<\/ul>|<\/blockquote>)<br>/g, "$1")
+    .replace(/\bhttps?:\/\/[^\s<]+/gi, url => '<a href="' + url + '" target="_blank" rel="noopener noreferrer nofollow">' + url + "</a>");
+}
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const fmtTime = iso => { try { return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso)); } catch { return String(iso || ""); } };
 const fmtClock = iso => { try { return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(iso)); } catch { return ""; } };
@@ -774,6 +825,7 @@ async function submitAuth() {
     S.guest = false;
     if ($("#app").style.display === "none") enterApp();
     else { S.view = "feed"; renderChrome(); renderView(); }
+    if (needsOnboarding()) openOnboarding();
     loadUnread();
     loadRailData(true);
     toast((authMode === "signup" ? "Welcome to Sakinah" : "Welcome back") + (S.profile?.display_name ? ", " + S.profile.display_name.split(" ")[0] : "") + ".");
@@ -782,6 +834,69 @@ async function submitAuth() {
   } finally {
     btn.disabled = false;
   }
+}
+
+// ================= onboarding (age, sex, free-mixing defaults) =================
+const ONB = { step: 1, sex: "", age: "", privateDefault: true, mixed: false };
+function needsOnboarding() {
+  return !!(S.profile && (!S.profile.sex || !S.profile.age));
+}
+function openOnboarding() {
+  if (!needsOnboarding()) return;
+  ONB.step = 1;
+  ONB.sex = S.profile.sex || "";
+  ONB.age = S.profile.age || "";
+  ONB.privateDefault = (S.profile.default_audience || "connections") !== "public";
+  ONB.mixed = !!S.profile.mixed_ok;
+  const el = $("#onb");
+  if (el) el.hidden = false;
+  renderOnboarding();
+}
+function renderOnboarding() {
+  const b = $("#onb-body");
+  if (!b) return;
+  if (ONB.step === 1) {
+    b.innerHTML = '<div class="onb-step">Step 1 of 2</div><h2 id="onb-title">A little about you</h2>' +
+      '<p class="auth-note">Sakinah asks for age and sex so mixed spaces stay intentional. Age keeps this an adults-only space; sex lets people be described as a brother or sister and sets the messaging default below. Neither is shown as a public profile field.</p>' +
+      '<div class="fld"><label for="onb-age">Age</label><input id="onb-age" type="number" min="18" max="100" inputmode="numeric" placeholder="18 or older" value="' + (ONB.age || "") + '"></div>' +
+      '<div class="fld"><label>Sex</label><div class="onb-opts"><button type="button" class="onb-opt' + (ONB.sex === "male" ? " on" : "") + '" data-onb-sex="male">Male</button><button type="button" class="onb-opt' + (ONB.sex === "female" ? " on" : "") + '" data-onb-sex="female">Female</button></div></div>' +
+      '<div class="auth-err" id="onb-err"></div>' +
+      '<div class="onb-foot"><span class="tiny muted">You must be 18 or older.</span><span class="spacer"></span><button class="btn primary" id="onb-next">Continue</button></div>';
+    b.querySelectorAll("[data-onb-sex]").forEach(btn => {
+      btn.onclick = () => { ONB.sex = btn.dataset.onbSex; renderOnboarding(); };
+    });
+    const age = $("#onb-age");
+    if (age) age.oninput = () => { ONB.age = age.value; };
+    $("#onb-next").onclick = () => {
+      const n = Number(ONB.age);
+      const err = $("#onb-err");
+      if (!Number.isFinite(n) || n < 18) { err.textContent = "Sakinah is for adults 18 and older."; return; }
+      if (!["male", "female"].includes(ONB.sex)) { err.textContent = "Choose male or female to continue."; return; }
+      ONB.age = String(Math.trunc(n));
+      ONB.step = 2;
+      renderOnboarding();
+    };
+    return;
+  }
+  b.innerHTML = '<div class="onb-step">Step 2 of 2</div><h2 id="onb-title">Keep some distance</h2>' +
+    '<p class="auth-note">Free mixing is rarely one big decision; it is a hundred small defaults. Sakinah cannot check your intention, but it can make the quieter choice the easier one.</p>' +
+    '<label class="onb-check"><input type="checkbox" id="onb-private"' + (ONB.privateDefault ? " checked" : "") + '><span><b>Start my posts with connections</b>Only people you have accepted see new posts. You can still choose Public per post.</span></label>' +
+    '<label class="onb-check"><input type="checkbox" id="onb-mixed"' + (ONB.mixed ? " checked" : "") + '><span><b>Allow direct messages from the opposite sex</b>Off by default. A conversation between a brother and sister starts only when both people allow it.</span></label>' +
+    '<p class="tiny muted" style="margin-top:12px;line-height:1.55">You can change both in Settings. These are defaults, not surveillance. Your age and sex stay private and are never shown on your public profile.</p>' +
+    '<div class="onb-foot"><button class="btn ghost" id="onb-back">Back</button><span class="spacer"></span><button class="btn primary" id="onb-done">Enter Sakinah</button></div>';
+  $("#onb-back").onclick = () => { ONB.step = 1; renderOnboarding(); };
+  $("#onb-done").onclick = () => guard(async () => {
+    const j = await api("profile-update", {
+      sex: ONB.sex,
+      age: Number(ONB.age),
+      default_audience: ONB.privateDefault ? "connections" : "public",
+      mixed_ok: !!$("#onb-mixed").checked,
+    });
+    if (j.profile) S.profile = j.profile;
+    $("#onb").hidden = true;
+    toast("Welcome to Sakinah.");
+    renderChrome(); renderView();
+  });
 }
 
 // ================= feed slowdown (15-minute rule, hourly reset) =================
@@ -1187,7 +1302,7 @@ function postHtml(p) {
       '<div class="post-meta"><div class="post-name"><button class="author-link" data-person="' + esc(sa.username || "") + '"><b>' + esc(sa.display_name || "Member") + "</b></button>" + (sa.is_bot ? '<span class="chip bot">bot</span>' : "") + '<span class="uname">@' + esc(sa.username || "") + '</span></div>' +
       '<div class="post-sub"><span title="' + esc(fmtTime(p.short.created_at)) + '">' + esc(relTime(p.short.created_at)) + "</span><span>·</span>" +
       '<span class="chip rec">Short</span></div></div></div>' +
-      '<div class="post-text">' + linkify(p.short.text) + "</div>" +
+      '<div class="post-text">' + md(p.short.text) + "</div>" +
       '<div style="margin-top:10px"><button class="btn primary sm" data-go="shorts">Watch in Shorts</button></div></article>';
   }
   const a = p.author || { display_name: "?", username: "?", avatar_color: "#14532d" };
@@ -1210,7 +1325,7 @@ function postHtml(p) {
     (p.type === "salah" ? '<span class="chip rec">Salah reminder</span>' : "") +
     (p.community ? '<span class="chip rec">' + esc(((p.community.icon || "") + " " + p.community.name).trim()) + "</span>" : "") +
     '<span class="chip">' + esc(aud) + "</span></div></div></div>" +
-    '<div class="post-text">' + linkify(p.text) + "</div>" + embed + why +
+    '<div class="post-text">' + md(p.text) + "</div>" + embed + why +
     '<div class="post-actions">' +
     '<button class="act like ' + (liked ? "on" : "") + '" data-like="' + p.id + '" aria-label="Like" aria-pressed="' + (liked ? "true" : "false") + '">' + ic("heart") + '<span data-likes>' + Number(p.likes || 0) + "</span></button>" +
     '<button class="act" data-cm="' + p.id + '" aria-label="Comments">' + ic("comment") + '<span data-cnt>' + Number(p.comments || 0) + "</span></button>" +
@@ -1234,7 +1349,7 @@ async function toggleComments(id, article) {
 }
 function cmHtml(c) {
   const a = c.author || {};
-  return '<div class="cm' + (c.parent_id ? " reply" : "") + '"><span class="avatar sm" style="background:' + esc(a.avatar_color || "#14532d") + '">' + esc(initials(a.display_name)) + '</span><div class="cm-body"><b>' + esc(a.display_name || "Member") + "</b>" + (a.is_bot ? ' <span class="chip bot">bot</span>' : "") + '<span class="when">' + esc(relTime(c.created_at)) + "</span><div>" + esc(c.text) + "</div></div></div>";
+  return '<div class="cm' + (c.parent_id ? " reply" : "") + '"><span class="avatar sm" style="background:' + esc(a.avatar_color || "#14532d") + '">' + esc(initials(a.display_name)) + '</span><div class="cm-body"><b>' + esc(a.display_name || "Member") + "</b>" + (a.is_bot ? ' <span class="chip bot">bot</span>' : "") + '<span class="when">' + esc(relTime(c.created_at)) + "</span><div>" + md(c.text) + "</div></div></div>";
 }
 function renderComments(slot, comments, postId, article) {
   const list = comments.length ? comments.map(cmHtml).join("") : '<div class="tiny muted">No comments yet — be the first to say something beneficial.</div>';
@@ -1381,7 +1496,7 @@ function shortCardHtml(s) {
 function shortCmHtml(c) {
   const a = c.author || {};
   return '<div class="short-cm"><span class="avatar" style="background:' + esc(a.avatar_color || "#14532d") + '">' + esc(initials(a.display_name)) + '</span>' +
-    '<div class="short-cm-body"><b>' + esc(a.display_name || "Member") + '</b><span class="when">· ' + esc(relTime(c.created_at)) + '</span><div>' + esc(c.text) + '</div></div></div>';
+    '<div class="short-cm-body"><b>' + esc(a.display_name || "Member") + '</b><span class="when">· ' + esc(relTime(c.created_at)) + '</span><div>' + md(c.text) + '</div></div></div>';
 }
 
 function renderShortComments(panel, comments, shortId, card) {
@@ -1657,7 +1772,7 @@ async function renderThread(id) {
       '<div class="post-meta"><div class="post-name"><button class="author-link" data-person="' + esc(a.username || "") + '"><b>' + esc(a.display_name || "Member") + "</b></button>" + (a.is_bot ? '<span class="chip bot">bot</span>' : "") + '<span class="uname">@' + esc(a.username || "") + '</span></div>' +
       '<div class="post-sub">' + (p.community ? '<span class="chip rec">' + esc(((p.community.icon || "") + " " + p.community.name).trim()) + "</span>" : "") +
       '<span title="' + esc(fmtTime(p.created_at)) + '">' + esc(relTime(p.created_at)) + "</span></div></div></div>" +
-      '<div class="post-text">' + esc(p.text) + "</div>" +
+      '<div class="post-text">' + md(p.text) + "</div>" +
       '<div class="post-actions">' +
       '<button class="act like ' + (p.liked_by_me ? "on" : "") + '" data-like="' + esc(p.id) + '" aria-label="Like" aria-pressed="' + (p.liked_by_me ? "true" : "false") + '">' + ic("heart") + '<span data-likes>' + Number(p.likes || 0) + "</span></button>" +
       '<button class="act save ' + (p.bookmarked_by_me ? "on" : "") + '" data-bm="' + esc(p.id) + '" aria-label="Save">' + ic("bookmark") + "<span>" + (p.bookmarked_by_me ? "Saved" : "Save") + "</span></button>" +
@@ -1785,7 +1900,7 @@ async function loadConversationMessages(id) {
     if (!msgs.length) { list.innerHTML = '<div class="empty-state">No messages yet. Open a public post and choose Message to start one.</div>'; return; }
     list.innerHTML = msgs.map(m => {
       const me = m.sender_id === S.user?.id;
-      return '<div class="bubble ' + (me ? "me" : "you") + '">' + esc(m.text) + '<div class="bt">' + esc(fmtTime(m.created_at)) + "</div></div>";
+      return '<div class="bubble ' + (me ? "me" : "you") + '">' + md(m.text) + '<div class="bt">' + esc(fmtTime(m.created_at)) + "</div></div>";
     }).join("");
     list.scrollTop = list.scrollHeight;
   } catch (e) {
@@ -1881,7 +1996,7 @@ async function loadPortalPosts() {
     box.innerHTML = posts.map(p => {
       const chip = p.moderation_state === "active" ? "rec" : p.moderation_state === "restricted" ? "warn" : p.moderation_state === "held" ? "warn" : "bad";
       return '<article class="case" data-mypost="' + p.id + '" style="padding:10px 0;border-top:1px solid var(--line-2)"><div class="case-head"><span class="chip ' + chip + '">' + esc(p.moderation_state) + '</span><span class="chip">' + esc(p.audience) + "</span>" + (p.community ? '<span class="chip">' + esc((p.community.icon || "") + " " + p.community.name) + "</span>" : "") + '<span class="spacer"></span><span class="tiny muted">' + esc(relTime(p.created_at)) + "</span></div>" +
-        '<div class="text">' + esc(p.text) + "</div>" + (p.moderation_note ? '<div class="note">' + esc(p.moderation_note) + "</div>" : "") +
+        '<div class="text">' + md(p.text) + "</div>" + (p.moderation_note ? '<div class="note">' + esc(p.moderation_note) + "</div>" : "") +
         '<div class="tiny muted">' + Number(p.likes || 0) + " likes · " + Number(p.comments || 0) + " comments</div></article>";
     }).join("");
   } catch (e) {
@@ -2126,6 +2241,9 @@ async function renderSettings() {
     '<div class="fld"><label for="set-name">Display name</label><input id="set-name" maxlength="60" value="' + esc(p.display_name || "") + '"></div>' +
     '<div class="fld"><label for="set-bio">Bio</label><textarea id="set-bio" rows="3" maxlength="280">' + esc(p.bio || "") + "</textarea></div>" +
     '<div class="fld"><label for="set-interests">Interests (comma separated)</label><input id="set-interests" value="' + esc((p.interests || []).join(", ")) + '"></div>' +
+    '<div class="fld"><label for="set-age">Age (private)</label><input id="set-age" type="number" min="18" max="100" value="' + (p.age ?? "") + '"></div>' +
+    '<div class="fld"><label for="set-sex">Sex (private)</label><select id="set-sex"><option value=""' + (!p.sex ? " selected" : "") + '>Prefer not to say</option><option value="male"' + (p.sex === "male" ? " selected" : "") + '>Male</option><option value="female"' + (p.sex === "female" ? " selected" : "") + '>Female</option></select></div>' +
+    '<label class="onb-check"><input type="checkbox" id="set-mixed"' + (p.mixed_ok ? " checked" : "") + '><span><b>Mixed-gender direct messages</b>Allow new conversations with the opposite sex. Both people must opt in.</span></label>' +
     '<div class="fld"><label for="set-defaud">Default post audience</label><select id="set-defaud"><option value="public"' + ((p.default_audience || "public") === "public" ? " selected" : "") + ">Public</option><option value=\"connections\"" + (p.default_audience === "connections" ? " selected" : "") + ">Connections</option><option value=\"onlyme\"" + (p.default_audience === "onlyme" ? " selected" : "") + ">Only me</option></select></div>" +
     '<div class="set-note">New posts start with this audience. You can still change it per post in the composer.</div>' +
     '<div class="row" style="margin-top:10px"><span class="spacer"></span><button class="btn primary" id="set-profile-save">Save profile</button></div></section>' +
@@ -2175,6 +2293,9 @@ async function renderSettings() {
       display_name: $("#set-name").value.trim(),
       bio: $("#set-bio").value.trim(),
       interests: $("#set-interests").value.split(",").map(x => x.trim()).filter(Boolean),
+      age: $("#set-age").value ? Number($("#set-age").value) : undefined,
+      sex: $("#set-sex").value || undefined,
+      mixed_ok: $("#set-mixed").checked,
       default_audience: $("#set-defaud").value,
     });
     if (j.profile) S.profile = j.profile;
@@ -2485,6 +2606,7 @@ async function boot() {
     }
   }
   enterApp();
+  if (needsOnboarding()) openOnboarding();
 }
 boot();
 

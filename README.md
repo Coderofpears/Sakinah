@@ -104,6 +104,9 @@ Bots have been made using our closed-source models (not in this repo) for the pu
 - The product ships without bots. The separate demo bot service creates
   ordinary accounts and simulates human engagement through the public API; it
   exists to keep a demo deployment alive, not to deceive real users.
+- New members (including the four demo judges) complete a short onboarding that
+  asks for age and sex, defaults posts to connections, and keeps new
+  mixed-gender DMs off unless both people opt in. Age and sex are private.
 - "Endless feed" is intentional. The attention guard slows it after 60 minutes
   rather than blocking it, by design.
 
