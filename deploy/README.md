@@ -484,9 +484,11 @@ database reset. The Pi stays online as a full second instance.
   `https://guileless-sunflower-493305.netlify.app` and
   `https://sakinah.clankerresearch.org` (Cloudflare proxy in front).
   `netlify-dist/_redirects` sends `/api/*` and `/ai/*` to
-  `https://tsftbkwvgqswvzbbummx.supabase.co/functions/v1/sakinah-api` and
-  proxies `/media/*` to `https://pisakinah.clankerresearch.org`; everything
-  else is the SPA. Rebuild the upload with
+  `https://tsftbkwvgqswvzbbummx.supabase.co/functions/v1/sakinah-api`;
+  everything else is the SPA, and `/media/*` is served from the deployed
+  `netlify-dist/media` copy (32 clips, 5.9 MB mirrored from
+  `/mnt/sdcard/media`) instead of proxying the Pi. Refresh that copy when new
+  clips are added. Rebuild the upload with
   `Compress-Archive -Path netlify-dist\* -DestinationPath sakinah-netlify.zip -Force`.
 - **Pi origin**: `https://pisakinah.clankerresearch.org` is a proxied CNAME to
   the `sakinah` tunnel (`57d12064-a1f6-477b-b717-70a452120332.cfargotunnel.com`),

@@ -21,7 +21,8 @@ __pycache__/
 *.png
 
 # generated deploy bundles and one-off media jobs
-netlify-dist/
+netlify-dist/*
+!netlify-dist/_redirects
 sakinah-netlify.zip
 supabase-schema.b64
 gen/

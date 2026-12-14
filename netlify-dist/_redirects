@@ -1,0 +1,3 @@
+/api/*    https://tsftbkwvgqswvzbbummx.supabase.co/functions/v1/sakinah-api/api/:splat    200
+/ai/*     https://tsftbkwvgqswvzbbummx.supabase.co/functions/v1/sakinah-api/ai/:splat     200
+/*        /index.html                                         200
