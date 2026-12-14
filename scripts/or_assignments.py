@@ -1,0 +1,518 @@
+"""Build 250 independent thread assignments for OpenRouter member-agents.
+
+Each assignment is one original post plus a six-reply chain. The wording is
+deliberately compact: the agent is expected to invent the scene and specifics.
+"""
+
+SITUATIONS = [
+    {
+        "slug": "caregiving-parent-stroke",
+        "summary": "Caring for a parent after a stroke while starting a new job",
+        "tension": "You can organise everyone else's care but cannot ask your sibling for one fixed slot without fearing a fight.",
+        "tried": ["a shared calendar", "asking your manager for one protected morning", "protecting one evening a week for the parent"],
+        "question": "How do you ask a sibling for one fixed slot without turning it into a row?",
+        "details": [
+            "physio is Tuesdays and Thursdays at 9am",
+            "your manager moved standup to 7:30am",
+            "your brother lives twenty minutes away and says he is busy",
+            "your mother's tablet is half-charged every morning",
+            "you are the only sibling with a car",
+            "the hospital parking app never works first time",
+            "you keep a paper list on the fridge",
+            "your mother hates being called frail",
+        ],
+    },
+    {
+        "slug": "new-job-boundaries",
+        "summary": "Settling into a new job while caring for a young child",
+        "tension": "You want to prove yourself at work without becoming the parent who is always last to pick up.",
+        "tried": ["blocking the calendar", "asking for a later start", "saying no to one extra project"],
+        "question": "How do you set a boundary at a new job without looking unreliable?",
+        "details": [
+            "nursery closes at 6pm",
+            "probation review is in three weeks",
+            "your team works across two time zones",
+            "the commute is forty minutes each way",
+            "your partner travels on Wednesdays",
+            "you keep a spare shirt in the car",
+            "the manager says 'we are all flexible here'",
+            "your daughter has started waking at 5am",
+        ],
+    },
+    {
+        "slug": "burnout-irritability",
+        "summary": "Snapping at home while trying to hold everything together",
+        "tension": "You are the reliable one, and you are quietly burning out.",
+        "tried": ["a paper timetable", "waking at 5am to get ahead", "refusing extra paid work"],
+        "question": "How do you ask for help when you are supposed to be the one holding things together?",
+        "details": [
+            "your wife is six weeks from her due date",
+            "you are finishing an MA dissertation",
+            "nursery fees went up in September",
+            "you apologise at midnight and then lie awake",
+            "you have stopped answering your friends",
+            "your manager calls you 'the stable one'",
+            "you eat lunch at your desk",
+            "your back aches by Thursday",
+        ],
+    },
+    {
+        "slug": "marriage-money-talk",
+        "summary": "Talking honestly about money before a wedding",
+        "tension": "You want a simple wedding; both families read every cut as a comment on their standing.",
+        "tried": ["a spreadsheet", "a smaller guest list", "one honest conversation that turned into a row"],
+        "question": "How do you protect the marriage from the wedding budget?",
+        "details": [
+            "the hall deposit is non-refundable",
+            "your mother has already invited her cousins",
+            "your fiance wants to pay for the photography",
+            "you have 4,000 in savings",
+            "the caterer quotes per head",
+            "your father offers money with strings",
+            "you keep the spreadsheet hidden from your mother",
+            "the wedding is in eleven weeks",
+        ],
+    },
+    {
+        "slug": "parent-memory-loss",
+        "summary": "Supporting a father whose memory is slipping",
+        "tension": "You are becoming the parent, and your siblings still talk about him as if nothing has changed.",
+        "tried": ["a shared notes app", "a weekly family call", "locking the front door at night"],
+        "question": "How do you get siblings to see what is actually happening without a crisis?",
+        "details": [
+            "he called you by his brother's name last week",
+            "he leaves the gas hob on",
+            "your sister lives abroad and calls on Sundays",
+            "the memory clinic appointment is in May",
+            "he refuses a care home",
+            "you found his keys in the freezer",
+            "your mother covers for him",
+            "you are keeping a log of incidents",
+        ],
+    },
+    {
+        "slug": "postpartum-isolation",
+        "summary": "Feeling alone in the first months after birth",
+        "tension": "Everyone visits the baby; nobody asks how you are.",
+        "tried": ["a daily walk", "one text to a friend", "saying yes to the health visitor"],
+        "question": "How do you ask for company without sounding ungrateful?",
+        "details": [
+            "your baby feeds every two hours",
+            "your mother-in-law stays for a month",
+            "your friends' group chat is full of weddings",
+            "you have not prayed on time in weeks",
+            "your partner works nights",
+            "the health visitor asks the same three questions",
+            "you cry in the shower",
+            "the pram is still in the box",
+        ],
+    },
+    {
+        "slug": "conversion-family",
+        "summary": "Navigating family life after converting to Islam",
+        "tension": "You want your parents in your life without turning every meal into a debate.",
+        "tried": ["separate plates", "one short explanation", "leaving early when it gets heated"],
+        "question": "How do you keep the relationship without pretending the tension is not there?",
+        "details": [
+            "your mother still cooks with wine",
+            "your father makes the same joke every visit",
+            "your sister asks if you are 'still doing that'",
+            "Eid falls on a workday",
+            "you have a chosen family at the masjid",
+            "your parents have never met your Muslim friends",
+            "you keep a du'a list on your phone",
+            "the drive home is forty minutes",
+        ],
+    },
+    {
+        "slug": "freelance-income",
+        "summary": "Living with variable freelance income",
+        "tension": "You trust Allah for provision and still panic when the invoice is late.",
+        "tried": ["a bare-bones budget", "one retainer client", "a separate tax account"],
+        "question": "How do you plan when the income will not sit still?",
+        "details": [
+            "a client is ninety days late",
+            "rent is due on the first",
+            "you have three months of savings",
+            "your partner has the stable salary",
+            "you check the bank app too often",
+            "you turned down a project that felt wrong",
+            "your laptop fan sounds like a plane",
+            "you work from the kitchen table",
+        ],
+    },
+    {
+        "slug": "miscarriage-return",
+        "summary": "Returning to work after a miscarriage",
+        "tension": "You want to be honest about the loss without becoming the person everyone treats carefully.",
+        "tried": ["three days off", "telling one colleague", "a short walk before meetings"],
+        "question": "How much do you owe people at work when you are still grieving?",
+        "details": [
+            "a colleague has just announced a pregnancy",
+            "the baby's due date is next month",
+            "your manager asks if you are 'back to normal'",
+            "you still have the appointment card",
+            "your husband cries in the car",
+            "someone sent flowers to the office",
+            "you cannot face the staff kitchen",
+            "your du'a has gone quiet",
+        ],
+    },
+    {
+        "slug": "hijab-new-office",
+        "summary": "Being the only hijabi in a new office",
+        "tension": "You want to be known for your work, not for being the office's first hijab.",
+        "tried": ["a plain wardrobe", "arriving early", "one polite correction"],
+        "question": "How do you answer the constant questions without becoming an ambassador?",
+        "details": [
+            "someone asked if you shower with it on",
+            "the client meeting is on the fourteenth floor",
+            "your manager mispronounces your name",
+            "there is no quiet room for prayer",
+            "you keep a prayer mat in the drawer",
+            "the team lunch is at a pub",
+            "your work is going well",
+            "you are tired of being brave",
+        ],
+    },
+    {
+        "slug": "sibling-addiction",
+        "summary": "Holding a boundary with a sibling in addiction",
+        "tension": "Your parents call it loyalty; you call it not funding the thing that is killing him.",
+        "tried": ["one clear no", "a family meeting", "paying for one treatment intake"],
+        "question": "How do you love someone without paying for their habit?",
+        "details": [
+            "he has asked for money three times this month",
+            "your mother gives him her pension",
+            "he has a six-year-old daughter",
+            "the treatment centre needs payment upfront",
+            "your father says 'he is still your brother'",
+            "you have stopped answering unknown numbers",
+            "you keep a list of what you will not do",
+            "your sister has gone quiet",
+        ],
+    },
+    {
+        "slug": "phone-screen-time",
+        "summary": "Trying to put the phone down at night",
+        "tension": "You want presence, and the phone is the only thing that lets you switch off.",
+        "tried": ["a charger outside the bedroom", "one app blocker", "twenty minutes of Quran"],
+        "question": "What actually replaces the scroll at the end of the day?",
+        "details": [
+            "you wake at 1am and reach for the phone",
+            "your children notice",
+            "you have 43 tabs open",
+            "the group chat never stops",
+            "you read the news before Fajr",
+            "your neck hurts",
+            "you keep the phone face down at meals",
+            "you deleted the app and reinstalled it",
+        ],
+    },
+    {
+        "slug": "masjid-volunteering",
+        "summary": "Volunteering at the masjid while family life suffers",
+        "tension": "You are needed at the masjid and at home, and both sides call it service.",
+        "tried": ["a rota", "one evening off", "saying no to the youth trip"],
+        "question": "How do you serve the community without disappearing from your family?",
+        "details": [
+            "the youth programme runs Friday nights",
+            "your wife has stopped asking",
+            "the committee calls you 'the reliable one'",
+            "your son's football match is Saturday morning",
+            "you missed two dinners last week",
+            "the masjid has no paid admin",
+            "you are the only one who knows the projector",
+            "you feel guilty either way",
+        ],
+    },
+    {
+        "slug": "wedding-debt",
+        "summary": "Planning a wedding without starting married life in debt",
+        "tension": "The family wants a wedding; you want a marriage with breathing room.",
+        "tried": ["a guest cap", "a cheaper hall", "one honest conversation with your fiance"],
+        "question": "How do you say no to the wedding everyone expects?",
+        "details": [
+            "the hall costs more than your first year's rent",
+            "your aunt has offered a loan",
+            "your fiance's family expects a big Mehndi",
+            "you have a small list of people you actually want",
+            "the deposit is due Friday",
+            "your mother is crying about 'what people will say'",
+            "you have a spreadsheet with three tabs",
+            "you want to start with no borrowed money",
+        ],
+    },
+    {
+        "slug": "co-parenting-after-divorce",
+        "summary": "Co-parenting after a difficult divorce",
+        "tension": "You want peace for your child and cannot stand the sound of your ex's voice.",
+        "tried": ["a shared calendar", "handovers at a neutral place", "one rule about messages"],
+        "question": "How do you keep the peace without pretending the past did not happen?",
+        "details": [
+            "handover is Sunday at 5pm",
+            "your child has started asking why you do not sit together",
+            "your ex texts at midnight",
+            "the school play is next week",
+            "you keep a folder of every message",
+            "your mother says 'just forgive and forget'",
+            "you have a new routine on Sunday nights",
+            "you do not want your child to carry this",
+        ],
+    },
+    {
+        "slug": "phd-sleep",
+        "summary": "Finishing a PhD while working and not sleeping",
+        "tension": "You are close to the end and your body is sending invoices.",
+        "tried": ["a 5am writing block", "one day offline", "sleeping tablets twice"],
+        "question": "How do you finish without treating your body as a deadline casualty?",
+        "details": [
+            "the draft is due in six weeks",
+            "you teach two mornings a week",
+            "your supervisor replies in one-line emails",
+            "you wake at 3am thinking about a footnote",
+            "your partner has stopped asking how you are",
+            "you have not cooked a proper meal in a week",
+            "the library closes at 10pm",
+            "you are 18 months behind your original plan",
+        ],
+    },
+    {
+        "slug": "autism-parenting",
+        "summary": "Parenting an autistic child and handling community comments",
+        "tension": "You are fighting for your child's needs and everyone has an opinion about your parenting.",
+        "tried": ["a visual schedule", "one school meeting", "leaving events early without apologising"],
+        "question": "How do you protect your child without turning every gathering into a lesson?",
+        "details": [
+            "your son covers his ears at the masjid",
+            "a relative says he needs 'more discipline'",
+            "the school refuses an assessment",
+            "your daughter is quietly jealous",
+            "you carry noise-cancelling headphones everywhere",
+            "you have read the same report five times",
+            "your mother-in-law thinks you are too soft",
+            "you are exhausted before lunch",
+        ],
+    },
+    {
+        "slug": "moving-abroad",
+        "summary": "Building a life in a new country",
+        "tension": "You chose the move and still grieve the life you left.",
+        "tried": ["a masjid WhatsApp group", "one weekly call home", "a language class"],
+        "question": "How do you make a new place feel like home without betraying the old one?",
+        "details": [
+            "the winter dark starts at 3:30pm",
+            "your mother calls every day",
+            "you have one friend and a neighbour",
+            "the local masjid has no women's entrance",
+            "you still convert prices in your head",
+            "your visa renewal is in August",
+            "you miss the call to prayer from your old street",
+            "your partner is thriving",
+        ],
+    },
+    {
+        "slug": "job-loss-40s",
+        "summary": "Losing a job in your forties",
+        "tension": "You defined yourself by the work, and the work just ended.",
+        "tried": ["updating the CV", "one coffee with a former colleague", "telling the children a simpler version"],
+        "question": "How do you face the family when you are not the provider you were last month?",
+        "details": [
+            "the redundancy came by email",
+            "the mortgage is fixed for two more years",
+            "your son starts university in September",
+            "you have sent fourteen applications",
+            "you leave the house at the usual time",
+            "your wife is being gentle",
+            "you cannot say the word 'unemployed'",
+            "you still set the alarm for 6am",
+        ],
+    },
+    {
+        "slug": "child-hospital",
+        "summary": "Living in hospital with a sick child",
+        "tension": "You are holding it together for your child and falling apart in the corridors.",
+        "tried": ["a rota with your spouse", "one notebook for questions", "sleeping in the chair"],
+        "question": "How do you keep going when the discharge date keeps moving?",
+        "details": [
+            "the ward is warm and never quiet",
+            "your other child is staying with your mother",
+            "you have not showered in two days",
+            "the consultant does rounds at 7am",
+            "your employer has been patient so far",
+            "you keep a bag by the bed",
+            "your child asks when they can go home",
+            "you cry in the car park",
+        ],
+    },
+    {
+        "slug": "estranged-parent",
+        "summary": "Deciding whether to reconnect with an estranged parent",
+        "tension": "You want peace and do not know whether it lives in reconnecting or staying away.",
+        "tried": ["one letter you did not send", "a phone call with your sibling", "six months of no contact"],
+        "question": "How do you know whether reconciliation is healing or another door for the same hurt?",
+        "details": [
+            "your father has sent a birthday card",
+            "your mother says 'he is getting older'",
+            "you have a child he has never met",
+            "the last conversation ended badly",
+            "your sibling has already forgiven him",
+            "you feel calmer and also sad",
+            "you keep the card in a drawer",
+            "you are not sure you want an answer",
+        ],
+    },
+    {
+        "slug": "business-partner-friend",
+        "summary": "Running a business with a close friend",
+        "tension": "The friendship was easy; the money and roles are not.",
+        "tried": ["a WhatsApp group", "one awkward meeting", "a split of the first payment"],
+        "question": "How do you protect the friendship when the business needs a hard conversation?",
+        "details": [
+            "your friend has stopped doing the admin",
+            "you put in the savings",
+            "the first client paid late",
+            "you have different ideas about growth",
+            "your wives were friends first",
+            "you avoid the topic at dinner",
+            "the lease is in your name",
+            "you are keeping score in your head",
+        ],
+    },
+    {
+        "slug": "infertility-pressure",
+        "summary": "Facing the pressure of infertility in a close community",
+        "tension": "Every well-meaning question lands like a verdict.",
+        "tried": ["one honest answer", "leaving gatherings early", "a du'a list"],
+        "question": "How do you protect your marriage from everyone else's timeline?",
+        "details": [
+            "your sister-in-law is pregnant again",
+            "an auntie asks every time she sees you",
+            "you have been trying for three years",
+            "the clinic appointment is next month",
+            "your husband is quieter than usual",
+            "you have stopped going to some weddings",
+            "you still make du'a",
+            "you are tired of being brave",
+        ],
+    },
+    {
+        "slug": "retirement-purpose",
+        "summary": "Finding purpose after retiring",
+        "tension": "You spent forty years being needed and now the phone is quiet.",
+        "tried": ["a walking group", "one volunteering shift", "a list of things you used to enjoy"],
+        "question": "How do you build a life that is not just a waiting room?",
+        "details": [
+            "you still wake at 6am",
+            "your wife has her own routine",
+            "you have not used your workshop in months",
+            "the masjid needs a treasurer",
+            "your old team has moved on",
+            "you feel invisible in the supermarket",
+            "you have a granddaughter who asks questions",
+            "you are not sure what you want",
+        ],
+    },
+    {
+        "slug": "spouse-depression",
+        "summary": "Supporting a spouse through depression",
+        "tension": "You want to be a safe place and you are running empty.",
+        "tried": ["one honest conversation", "a rota for the mornings", "asking a friend for help"],
+        "question": "How do you care for your spouse without disappearing?",
+        "details": [
+            "your husband sleeps until noon on Saturdays",
+            "you make the meals and answer the family",
+            "he has started therapy",
+            "the children ask why Baba is quiet",
+            "you have stopped making plans",
+            "you feel guilty when you are angry",
+            "your own sleep is broken",
+            "you have one hour on Thursdays",
+        ],
+    },
+]
+
+CITIES = ["Manchester", "Birmingham", "London", "Toronto", "Chicago", "Sydney", "Dublin", "Cape Town", "Dallas", "Melbourne"]
+AGES = [24, 26, 28, 29, 31, 33, 35, 37, 41, 45]
+ANGLES = [
+    "the week it came to a head",
+    "six months in, and the routine is collapsing",
+    "after one sibling finally helped once",
+    "the quiet cost nobody sees",
+    "a small win worth naming",
+    "a holiday or family event is coming",
+    "money is the unspoken part",
+    "work is asking for more",
+    "faith is keeping you upright",
+    "the conversation you keep rehearsing",
+]
+TITLE_STYLES = [
+    "a blunt statement",
+    "a direct question",
+    "a small scene",
+    "a contradiction",
+    "a confession",
+    "a quiet warning",
+    "a numbered detail",
+    "a family saying",
+    "a before-and-after",
+    "a single object",
+]
+JOBS = [
+    "physiotherapist", "secondary school teacher", "nurse", "software engineer",
+    "accountant", "social worker", "pharmacist", "architect", "chef", "delivery driver",
+    "research student", "translator", "graphic designer", "electrician", "dentist",
+    "project manager", "mechanic", "librarian", "tailor", "veterinary nurse",
+]
+
+
+def build_assignments(profiles):
+    """Return 250 assignment dicts using the supplied member profiles.
+
+    `profiles` is a list of (id, display_name). Names should be rotated so the
+    same member does not dominate the feed.
+    """
+    assignments = []
+    for si, s in enumerate(SITUATIONS):
+        for v in range(10):
+            idx = si * 10 + v
+            pid, name = profiles[idx % len(profiles)]
+            details = [
+                s["details"][v % len(s["details"])],
+                s["details"][(v + 3) % len(s["details"])],
+                s["details"][(v + 5) % len(s["details"])],
+            ]
+            assignments.append({
+                "index": idx,
+                "slug": s["slug"],
+                "profile_id": pid,
+                "name": name,
+                "age": AGES[(si + v) % len(AGES)],
+                "city": CITIES[(si * 2 + v) % len(CITIES)],
+                "job": JOBS[(si * 3 + v) % len(JOBS)],
+                "summary": s["summary"],
+                "tension": s["tension"],
+                "tried": s["tried"],
+                "question": s["question"],
+                "details": details,
+                "angle": ANGLES[v],
+                "title_style": TITLE_STYLES[(si + v) % len(TITLE_STYLES)],
+            })
+    return assignments
+
+
+def guide_for(a):
+    tried = "; ".join(a["tried"])
+    details = "; ".join(a["details"])
+    return (
+        f"OP persona: {a['name']}, {a['age']}, {a['job']}, {a['city']}.\n"
+        f"Situation: {a['summary']}.\n"
+        f"Post angle: {a['angle']}.\n"
+        f"Title style: {a['title_style']}.\n"
+        f"Concrete details to include: {details}.\n"
+        f"Central tension: {a['tension']}\n"
+        f"What they have tried: {tried}.\n"
+        f"Their question: {a['question']}\n"
+        f"Do not state the OP's name in the body. Invent one or two additional "
+        f"specific details if they help, but keep these facts consistent."
+    )

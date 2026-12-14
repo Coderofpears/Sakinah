@@ -1347,12 +1347,33 @@ async function toggleComments(id, article) {
     slot.innerHTML = '<div class="cm-box"><div class="tiny muted">Comments unavailable: ' + esc(e.message) + "</div></div>";
   }
 }
+function cmTree(comments) {
+  const byId = new Map();
+  (comments || []).forEach(c => byId.set(c.id, Object.assign({}, c)));
+  const roots = [];
+  byId.forEach(c => {
+    const parent = c.parent_id && byId.get(c.parent_id);
+    if (parent) (parent._kids = parent._kids || []).push(c);
+    else roots.push(c);
+  });
+  const out = [];
+  const walk = (c, depth) => {
+    c._depth = depth;
+    out.push(c);
+    (c._kids || []).forEach(k => walk(k, depth + 1));
+  };
+  roots.forEach(c => walk(c, 0));
+  return out;
+}
 function cmHtml(c) {
   const a = c.author || {};
-  return '<div class="cm' + (c.parent_id ? " reply" : "") + '"><span class="avatar sm" style="background:' + esc(a.avatar_color || "#14532d") + '">' + esc(initials(a.display_name)) + '</span><div class="cm-body"><b>' + esc(a.display_name || "Member") + "</b>" + (a.is_bot ? ' <span class="chip bot">bot</span>' : "") + '<span class="when">' + esc(relTime(c.created_at)) + "</span><div>" + md(c.text) + "</div></div></div>";
+  const depth = Number(c._depth || 0);
+  const indent = depth ? ' style="margin-left:' + Math.min(depth, 4) * 22 + 'px"' : "";
+  return '<div class="cm' + (depth ? " reply" : "") + '" data-comment="' + esc(c.id) + '"' + indent + '><span class="avatar sm" style="background:' + esc(a.avatar_color || "#14532d") + '">' + esc(initials(a.display_name)) + '</span><div class="cm-body"><b>' + esc(a.display_name || "Member") + "</b>" + (a.is_bot ? ' <span class="chip bot">bot</span>' : "") + '<span class="when">' + esc(relTime(c.created_at)) + "</span><div>" + md(c.text) + "</div></div></div>";
 }
 function renderComments(slot, comments, postId, article) {
-  const list = comments.length ? comments.map(cmHtml).join("") : '<div class="tiny muted">No comments yet — be the first to say something beneficial.</div>';
+  const ordered = cmTree(comments);
+  const list = ordered.length ? ordered.map(cmHtml).join("") : '<div class="tiny muted">No comments yet — be the first to say something beneficial.</div>';
   slot.innerHTML = '<div class="cm-box"><div class="cm-list">' + list + "</div>" +
     (S.user ? '<div class="cm-form"><input class="cm-input" maxlength="1000" placeholder="Write a comment…" aria-label="Write a comment"><button class="btn primary sm cm-send">Comment</button></div>'
       : '<div class="cm-guest">Reading is open to everyone. <button class="link" data-open-auth="login">Log in to join the discussion.</button></div>') + "</div>";
@@ -1779,7 +1800,7 @@ async function renderThread(id) {
       ((!mine && S.user) ? '<button class="act" data-msg="' + esc(a.id) + '">' + ic("send") + "<span>Message</span></button>" : "") +
       '<span class="spacer"></span><button class="icon-btn" data-rp="' + esc(p.id) + '" data-rptext="' + esc(String(p.text || "").slice(0, 300)) + '" title="Report" aria-label="Report">' + ic("flag") + "</button></div></article>" +
       '<section class="card"><div class="rail-title">' + ic("chat") + 'Replies <span class="chip">' + replies.length + "</span></div>" +
-      '<div class="cm-list thread-replies" id="thread-replies">' + (replies.length ? replies.map(cmHtml).join("") : '<div class="tiny muted">No replies yet. A thoughtful first answer is welcome.</div>') + "</div>" +
+      '<div class="cm-list thread-replies" id="thread-replies">' + (replies.length ? cmTree(replies).map(cmHtml).join("") : '<div class="tiny muted">No replies yet. A thoughtful first answer is welcome.</div>') + "</div>" +
       (S.user ? '<div class="cm-box"><textarea id="thread-reply" rows="3" maxlength="1000" placeholder="Write a reply…" aria-label="Write a reply"></textarea><div class="row"><span class="spacer"></span><button class="btn primary sm" id="thread-send">Reply</button></div></div>' :
         '<div class="row" style="margin-top:12px"><span class="tiny muted">Join to reply.</span><span class="spacer"></span><button class="btn primary sm" data-open-auth="signup">Join Sakinah</button></div>') +
       "</section>";
